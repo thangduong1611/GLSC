@@ -5661,6 +5661,19 @@ if('serviceWorker' in navigator){
     });
   });
 }
+// Eigenes Profil (Filiale/Zweitfilialen) beim "App wieder sichtbar"-Fall
+// auffrischen - gleicher Grund wie beim Service-Worker-Update oben: eine
+// PWA, die vom Handy nur "eingefroren" statt wirklich geschlossen wird,
+// führt sonst nie erneut maRefreshProfile() aus, bis die/der Mitarbeiter:in
+// zufällig den Dienstplan-Tab verlässt und wieder öffnet. Live bestätigter
+// Vorfall (Auftrag t.duong 29.11.2026): Gebietsleitung korrigierte die
+// fälschlich von Welo überschriebene Stammfiliale einer Person zurück,
+// deren bereits offene App zeigte den eigenen Dienstplan trotzdem weiter
+// leer, bis sie die App komplett neu gestartet hat - maRefreshProfile()
+// lief nie erneut, weil die App nur im Hintergrund "pausiert" war.
+document.addEventListener('visibilitychange', function(){
+  if(document.visibilityState==='visible' && maSession()) maRefreshProfile();
+});
 applyLang();
 instInit();
 maInit();
