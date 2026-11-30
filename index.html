@@ -1562,11 +1562,12 @@ window.onerror=function(msg,src,line){
     </div>
     <div class="card">
       <div class="card-h"><span>📊 Gesamtübersicht</span></div>
-      <p style="font-size:13px;color:var(--mut);margin:0 0 12px">Exportiert <strong>alle Filialen</strong> mit Dienstplan und genehmigtem Urlaub für die ausgewählten Monate — plus eine Übersicht, welcher Mitarbeiter in welchen Filialen eingesetzt ist. Das PDF zeigt jeden Monat in zwei Halbmonats-Blöcken für größere, besser lesbare Zellen beim Ausdruck.</p>
+      <p style="font-size:13px;color:var(--mut);margin:0 0 12px">Exportiert <strong>alle Filialen</strong> mit Dienstplan und genehmigtem Urlaub für die ausgewählten Monate — plus eine Übersicht, welcher Mitarbeiter in welchen Filialen eingesetzt ist. Das PDF ist im Hochformat, je Filiale eine neue Seite, pro KW ein eigener Wochenblock. Arbeitet jemand an einem Tag in einer anderen Filiale, steht dort "↪ Filiale" statt einer leeren Zelle.</p>
       <label style="font-size:12px;font-weight:600;color:var(--mut);display:block;margin-bottom:6px">MONAT(E) WÄHLEN</label>
       <div id="ov-months" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px"></div>
       <div class="btn-row">
         <button class="btn btn-red" onclick="ovExportPDF()" style="flex:1;justify-content:center">⬇ PDF herunterladen</button>
+        <button class="btn" onclick="ovExportZip()" title="Jede Filiale als eigenes PDF, alle zusammen in einer ZIP-Datei — z.B. um einzeln ins WhatsApp jeder Filiale zu schicken">🗂 ZIP (je Filiale)</button>
         <button class="btn" onclick="ovExportCSV()">📄 CSV (Excel)</button>
       </div>
       <p id="ov-status" style="font-size:12px;color:var(--mut);text-align:center;margin-top:8px"></p>
@@ -5306,6 +5307,150 @@ function ovExportCSV(){
 }
 
 // ─── PDF-Export ───────────────────────────────────────
+// Kurzform einer Filiale ohne Kostenstellen-Nummer/Markt-Präfix, für den
+// "↪ arbeitet heute in..."-Hinweis unten — da reicht der Ortsname, die volle
+// Kette (z.B. "402501: T-Göttingen-Weender Str.") wäre in der schmalen
+// Tageszelle nicht lesbar.
+function ovShortFil(f){
+  var s=(''+f).replace(/^\d+:\s*[A-Za-z]{1,3}-/,'');
+  return s.length>24 ? s.slice(0,23)+'…' : s;
+}
+// Dateiname je Filiale für den ZIP-Export (ovExportZip) — anders als
+// ovShortFil() oben NICHT auf 24 Zeichen für die schmale Tageszelle gekappt,
+// sonst waeren z.B. "Bad Hersfeld-..." und "Bad Hersfeld-Industriestr...."
+// nach dem Kuerzen nicht mehr unterscheidbar.
+function ovFilFileName(f){
+  return (''+f).replace(/^\d+:\s*[A-Za-z]{1,3}-/,'').replace(/[\\/:*?"<>|]/g,'').trim();
+}
+// Je Mitarbeiter+Tag: in welcher (anderen) Filiale er/sie an diesem Tag
+// WIRKLICH eingeteilt ist (echte Arbeitszeit, keine Frei/Urlaub/Krank-
+// Markierung). Grundlage für den "↪"-Hinweis unten in leeren Zellen — ohne
+// das zeigte eine Filiale bei einem Mitarbeiter, der an dem Tag z.B. in der
+// Zweitfiliale arbeitet, nur eine leere, nicht erklärte Zelle (Auftrag
+// t.duong 30.11.2026: "khi nhân viên ... chỉ thấy khoảng trắng").
+function ovElsewhereIndex(D){
+  var idx={};
+  D.fils.forEach(function(f){
+    D.months.forEach(function(m){
+      var pd=D.byFil[f] && D.byFil[f][m]; if(!pd) return;
+      (pd.employees||[]).forEach(function(emp){
+        var eid=''+(emp.id||''); if(!eid) return;
+        var ek=dpResolveEmpKey(pd.shifts,emp);
+        var days=(pd.shifts&&pd.shifts[ek])||{};
+        Object.keys(days).forEach(function(dt){
+          var v=days[dt];
+          if(!v||v==='Frei'||v==='Urlaub'||v==='Krank') return;
+          if(!idx[eid]) idx[eid]={};
+          if(!idx[eid][dt]) idx[eid][dt]=f;
+        });
+      });
+    });
+  });
+  return idx;
+}
+// Rendert EINE Filiale (alle gewählten Monate, je KW ein Wochenblock Mo-Sa)
+// in ein bereits offenes jsPDF-Dokument, ab der aktuellen (leeren) Seite —
+// Hochformat statt Querformat und Wochen- statt Halbmonats-Blöcke (Auftrag
+// t.duong 30.11.2026: pro KW nur 6 Tagesspalten statt 15-16, dadurch deutlich
+// größere, besser lesbare Zellen). Wird sowohl für die gemeinsame Gesamt-PDF
+// (ovExportPDF, mit Seitenumbruch VOR jeder neuen Filiale) als auch für die
+// einzelnen Filial-PDFs im ZIP (ovExportZip) genutzt, damit beide Ausgaben
+// immer exakt gleich aussehen.
+function ovRenderStorePdf(doc, f, D, elsewhere){
+  var PW=210, PH=297, ML=10, CN=40, y=0;
+  function header(sub){
+    doc.setFillColor(26,26,24); doc.rect(0,0,PW,16,'F');
+    doc.setTextColor(255,255,255); doc.setFontSize(11); doc.setFont('helvetica','bold');
+    doc.text(f, ML, 7);
+    doc.setFontSize(8); doc.setFont('helvetica','normal');
+    doc.text(sub, ML, 13);
+    doc.setFontSize(7.5);
+    doc.text('Stand: '+avTodayDE(), PW-ML, 7, {align:'right'});
+    doc.setTextColor(0,0,0);
+    y=22;
+  }
+  function needSpace(h, sub){ if(y+h>PH-12){ doc.addPage(); header(sub); } }
+
+  D.months.forEach(function(m, mi){
+    // Jeder Monat startet auf einer eigenen Seite — header() zeichnet den
+    // Titelbalken immer am Seitenanfang (y=0), ohne addPage() hier würde der
+    // Header des naechsten Monats den noch nicht vollen Seiteninhalt des
+    // vorigen Monats einfach ueberschreiben (live beim Testen gefunden:
+    // Dezember-Header lag ueber der November-KW45-Zeile).
+    if(mi>0) doc.addPage();
+    var sub='Dienstplan '+ovMonthLabel(m);
+    header(sub);
+    var pd=D.byFil[f] && D.byFil[f][m];
+    var emps=(pd && pd.employees)||[];
+    if(!emps.length){
+      doc.setFontSize(9); doc.setTextColor(140,135,128); doc.setFont('helvetica','normal');
+      doc.text('(kein Dienstplan für diesen Monat hinterlegt)', ML, y+5);
+      doc.setTextColor(0,0,0); y+=14; return;
+    }
+    dpGetWeeks(m).forEach(function(wk){
+      var dates=wk.dates.filter(function(dt){ return dt.slice(0,7)===m; });
+      if(!dates.length) return;
+      var CD=(PW-2*ML-CN)/dates.length;
+      needSpace(6.5+5.5+7.2, sub);
+      // KW-Titel
+      doc.setFillColor(240,238,235); doc.rect(ML,y,PW-2*ML,6.5,'F');
+      doc.setFontSize(9.5); doc.setFont('helvetica','bold');
+      doc.text('KW '+wk.kw+'  ·  '+dates[0].slice(8)+'.'+dates[0].slice(5,7)+'.–'+dates[dates.length-1].slice(8)+'.'+dates[dates.length-1].slice(5,7)+'.', ML+2, y+4.6);
+      y+=6.5;
+      // Wochentagszeile
+      doc.setFontSize(7.8); doc.setFont('helvetica','normal');
+      dates.forEach(function(dt,di){
+        var dd=new Date(dt), wd=['So','Mo','Di','Mi','Do','Fr','Sa'][dd.getDay()];
+        var isWe=(dd.getDay()===0||dd.getDay()===6);
+        var x=ML+CN+di*CD;
+        if(isWe){ doc.setFillColor(232,228,224); doc.rect(x,y,CD,5.5,'F'); }
+        doc.text(wd+' '+dt.slice(8)+'.'+dt.slice(5,7)+'.', x+CD/2, y+3.9, {align:'center'});
+      });
+      y+=5.5;
+      emps.forEach(function(emp){
+        needSpace(7.2, sub);
+        var ek=dpResolveEmpKey(pd.shifts,emp), eid=''+(emp.id||'');
+        var RH=7.2;
+        doc.setFontSize(8); doc.setFont('helvetica','normal');
+        var nm=emp.name.length>28?emp.name.substring(0,27)+'…':emp.name;
+        doc.text(nm, ML+1, y+4.7);
+        dates.forEach(function(dt,di){
+          var x=ML+CN+di*CD;
+          var u=D.urlaub[eid]&&D.urlaub[eid][dt];
+          var raw=(pd.shifts&&pd.shifts[ek]&&pd.shifts[ek][dt])||'';
+          var v=u?'Urlaub':raw;
+          var elsewhereF=(!v && elsewhere[eid] && elsewhere[eid][dt] && elsewhere[eid][dt]!==f) ? elsewhere[eid][dt] : null;
+          if(v==='Urlaub') doc.setFillColor(212,239,223);
+          else if(v==='Krank') doc.setFillColor(253,222,219);
+          else if(v==='Frei') doc.setFillColor(245,243,240);
+          else if(elsewhereF) doc.setFillColor(228,234,245);
+          else doc.setFillColor(255,255,255);
+          doc.rect(x,y,CD,RH,'F');
+          doc.setDrawColor(215,211,205); doc.rect(x,y,CD,RH,'S');
+          if(v){
+            doc.setFontSize(v.length>7?6:7.8);
+            doc.setFont('helvetica', v==='Frei'?'normal':'bold');
+            doc.setTextColor(0,0,0);
+            doc.text(v==='Urlaub'?'Urlaub':(v==='Krank'?'Krank':v), x+CD/2, y+4.7, {align:'center'});
+          } else if(elsewhereF){
+            doc.setFontSize(6.2); doc.setFont('helvetica','italic');
+            doc.setTextColor(60,80,130);
+            var lines=doc.splitTextToSize('↪ '+ovShortFil(elsewhereF), CD-1.5);
+            doc.text(lines.slice(0,2), x+CD/2, y+3.8, {align:'center'});
+            doc.setTextColor(0,0,0);
+          }
+        });
+        y+=RH;
+      });
+      y+=3;
+    });
+  });
+}
+
+// Gesamt-PDF: alle gewählten Filialen in EINEM Dokument, aber jede Filiale
+// startet auf einer neuen Seite (Auftrag t.duong 30.11.2026: "nếu hết một
+// tiệm thì cắt sang trang mới cho tiệm tiếp theo") statt direkt im
+// Seitenfluss weiterzulaufen.
 function ovExportPDF(){
   ovStatus('Daten werden geladen...');
   ovBuild().then(function(D){
@@ -5313,98 +5458,28 @@ function ovExportPDF(){
       ovStatus('jsPDF lädt noch, bitte erneut versuchen.','#C0392B'); return;
     }
     var jsPDF=(window.jspdf||jspdf).jsPDF;
-    var doc=new jsPDF({orientation:'landscape', unit:'mm', format:'a4'});
-    var PW=297, PH=210, ML=8, y=0;
+    var doc=new jsPDF({orientation:'portrait', unit:'mm', format:'a4'});
+    var elsewhere=ovElsewhereIndex(D);
+    D.fils.forEach(function(f, fi){
+      if(fi>0) doc.addPage();
+      ovRenderStorePdf(doc, f, D, elsewhere);
+    });
 
-    function header(title, sub){
+    // ── Mitarbeiter-Cluster (eigene Seite(n) am Ende) ──
+    doc.addPage();
+    var PW=210, PH=297, ML=10, y=0;
+    function clHeader(){
       doc.setFillColor(26,26,24); doc.rect(0,0,PW,14,'F');
       doc.setTextColor(255,255,255); doc.setFontSize(11); doc.setFont('helvetica','bold');
-      doc.text(title, ML, 9);
-      if(sub){ doc.setFontSize(8); doc.setFont('helvetica','normal'); doc.text(sub, PW-ML, 9, {align:'right'}); }
+      doc.text('Mitarbeiter-Cluster — Einsatz in Filialen', ML, 9);
+      doc.setFontSize(8); doc.setFont('helvetica','normal');
+      doc.text('Stand: '+avTodayDE(), PW-ML, 9, {align:'right'});
       doc.setTextColor(0,0,0);
       y=20;
     }
-    function needSpace(h, title, sub){ if(y+h>PH-10){ doc.addPage(); header(title, sub); } }
-
-    // Jeder Monat wird in 2 Halbmonats-Bloecke (Tag 1-15/16, Rest) aufgeteilt
-    // statt alle 28-31 Tage in eine Zeile zu quetschen (Auftrag t.duong: Zellen
-    // beim Ausdruck waren zu klein). Halbiert die Anzahl Tagesspalten -> pro
-    // Zelle etwa doppelt so viel Breite fuer Text und Rahmen.
-    var CN=42; // Namensspalte
-    function splitHalves(dates){
-      var mid=Math.ceil(dates.length/2);
-      return [dates.slice(0,mid), dates.slice(mid)];
-    }
-    function renderBranchBlock(f, pd, emps, dates, m, halbLabel){
-      var CD=(PW-2*ML-CN)/dates.length; // Tagesspalte, jetzt auf Basis der Halbmonats-Laenge
-      needSpace(15, 'Gesamtübersicht — '+ovMonthLabel(m), 'Stand: '+avTodayDE());
-      // Filial-Titel
-      doc.setFillColor(240,238,235); doc.rect(ML,y,PW-2*ML,6.5,'F');
-      doc.setFontSize(9); doc.setFont('helvetica','bold');
-      doc.text(f+'  ·  '+halbLabel, ML+2, y+4.5); y+=6.5;
-      // Datumszeile
-      doc.setFontSize(7); doc.setFont('helvetica','normal');
-      dates.forEach(function(dt,di){
-        var dd=new Date(dt), wd=['So','Mo','Di','Mi','Do','Fr','Sa'][dd.getDay()];
-        var isWe=(dd.getDay()===0||dd.getDay()===6);
-        var x=ML+CN+di*CD;
-        if(isWe){ doc.setFillColor(232,228,224); doc.rect(x,y,CD,5,'F'); }
-        doc.text(wd+' '+dt.slice(8), x+CD/2, y+3.5, {align:'center'});
-      });
-      y+=5;
-      if(!emps.length){
-        doc.setFontSize(7); doc.setTextColor(140,135,128);
-        doc.text('(kein Dienstplan hinterlegt)', ML+2, y+4);
-        doc.setTextColor(0,0,0); y+=7; return;
-      }
-      emps.forEach(function(emp){
-        needSpace(6.2, 'Gesamtübersicht — '+ovMonthLabel(m), 'Stand: '+avTodayDE());
-        var ek=dpResolveEmpKey(pd.shifts,emp), eid=''+(emp.id||'');
-        var RH=5.6;
-        doc.setFontSize(7.2); doc.setFont('helvetica','normal');
-        var nm=emp.name.length>26?emp.name.substring(0,25)+'…':emp.name;
-        doc.text(nm, ML+1, y+3.7);
-        dates.forEach(function(dt,di){
-          var x=ML+CN+di*CD;
-          var u=D.urlaub[eid]&&D.urlaub[eid][dt];
-          var v=u?'Urlaub':((pd.shifts&&pd.shifts[ek]&&pd.shifts[ek][dt])||'');
-          if(v==='Urlaub') doc.setFillColor(212,239,223);
-          else if(v==='Krank') doc.setFillColor(253,222,219);
-          else if(v==='Frei') doc.setFillColor(245,243,240);
-          else doc.setFillColor(255,255,255);
-          doc.rect(x,y,CD,RH,'F');
-          doc.setDrawColor(215,211,205); doc.rect(x,y,CD,RH,'S');
-          if(v){
-            doc.setFontSize(v.length>7?5.5:7);
-            doc.setFont('helvetica', v==='Frei'?'normal':'bold');
-            doc.text(v==='Urlaub'?'Url.':(v==='Krank'?'Krank':v), x+CD/2, y+3.7, {align:'center'});
-          }
-        });
-        y+=RH;
-      });
-      y+=3.5;
-    }
-
-    D.months.forEach(function(m, mi){
-      var halves=splitHalves(ovMonthDates(m));
-      if(mi>0) doc.addPage();
-      header('Gesamtübersicht — '+ovMonthLabel(m), 'Stand: '+avTodayDE());
-
-      D.fils.forEach(function(f){
-        var pd=D.byFil[f] && D.byFil[f][m];
-        var emps=(pd && pd.employees)||[];
-        var lbl1='Tag '+halves[0][0].slice(8)+'–'+halves[0][halves[0].length-1].slice(8);
-        var lbl2='Tag '+halves[1][0].slice(8)+'–'+halves[1][halves[1].length-1].slice(8);
-        renderBranchBlock(f, pd, emps, halves[0], m, lbl1);
-        renderBranchBlock(f, pd, emps, halves[1], m, lbl2);
-      });
-    });
-
-    // ── Mitarbeiter-Cluster ──
-    doc.addPage();
-    header('Mitarbeiter-Cluster — Einsatz in Filialen', 'Stand: '+avTodayDE());
+    clHeader();
     var cl=ovCluster();
-    var COLS=[[ML,72],[ML+72,20],[ML+92,80],[ML+172,95]];
+    var COLS=[[ML,50],[ML+50,16],[ML+66,55],[ML+121,69]];
     doc.setFillColor(240,238,235); doc.rect(ML,y,PW-2*ML,6,'F');
     doc.setFontSize(7.5); doc.setFont('helvetica','bold');
     doc.text('Mitarbeiter', COLS[0][0]+1, y+4.2);
@@ -5415,22 +5490,60 @@ function ovExportPDF(){
     cl.forEach(function(c){
       var zw=c.zweit.join(', ');
       var zwLines=doc.splitTextToSize(zw||'—', COLS[3][1]-2);
-      var RH=Math.max(5, zwLines.length*3.4+1.6);
-      if(y+RH>PH-10){ doc.addPage(); header('Mitarbeiter-Cluster — Einsatz in Filialen', 'Stand: '+avTodayDE()); }
+      var hpLines=doc.splitTextToSize(c.haupt, COLS[2][1]-2);
+      var RH=Math.max(5, Math.max(zwLines.length,hpLines.length)*3.4+1.6);
+      if(y+RH>PH-10){ doc.addPage(); clHeader(); }
       doc.setDrawColor(225,221,216); doc.line(ML,y,PW-ML,y);
       doc.setFontSize(6.8); doc.setFont('helvetica', c.shopleiter?'bold':'normal');
-      var nm=c.name.length>40?c.name.substring(0,39)+'…':c.name;
+      var nm=c.name.length>36?c.name.substring(0,35)+'…':c.name;
       doc.text(nm+(c.shopleiter?' (SL)':''), COLS[0][0]+1, y+3.6);
       doc.setFont('helvetica','normal');
       doc.text(''+(c.id||''), COLS[1][0]+1, y+3.6);
-      var hp=doc.splitTextToSize(c.haupt, COLS[2][1]-2);
-      doc.text(hp[0]||'', COLS[2][0]+1, y+3.6);
+      doc.text(hpLines, COLS[2][0]+1, y+3.6);
       doc.text(zwLines, COLS[3][0]+1, y+3.6);
       y+=RH;
     });
 
     doc.save('Gesamtuebersicht_'+D.months.join('_')+'.pdf');
     ovStatus('✓ PDF heruntergeladen','var(--grn)');
+  }).catch(function(e){ ovStatus('Fehler: '+e.message,'#C0392B'); });
+}
+
+// Jede Filiale als EIGENES PDF, alle zusammen in einer ZIP-Datei — damit
+// jede einzelne Filiale als eigene Datei ins jeweilige WhatsApp-Gruppe
+// geschickt werden kann, ohne das ganze Gesamt-PDF zu verschicken (Auftrag
+// t.duong 30.11.2026). Nutzt dieselbe ovRenderStorePdf()-Funktion wie die
+// Gesamt-PDF oben, daher sieht jede einzelne Datei exakt so aus wie "ihre"
+// Seiten im Gesamt-PDF. JSZip ist bereits global geladen (siehe
+// blDownloadAllNew() weiter oben im Projekt für dasselbe Muster).
+function ovExportZip(){
+  ovStatus('Daten werden geladen...');
+  ovBuild().then(async function(D){
+    if(typeof window.jspdf==='undefined' && typeof jspdf==='undefined'){
+      ovStatus('jsPDF lädt noch, bitte erneut versuchen.','#C0392B'); return;
+    }
+    if(typeof JSZip==='undefined'){
+      ovStatus('ZIP-Bibliothek konnte nicht geladen werden (Internetverbindung prüfen).','#C0392B'); return;
+    }
+    var jsPDF=(window.jspdf||jspdf).jsPDF;
+    var elsewhere=ovElsewhereIndex(D);
+    var zip=new JSZip();
+    var usedNames={};
+    D.fils.forEach(function(f){
+      var doc=new jsPDF({orientation:'portrait', unit:'mm', format:'a4'});
+      ovRenderStorePdf(doc, f, D, elsewhere);
+      var base=ovFilFileName(f)||f;
+      var name=base+'.pdf';
+      if(usedNames[name]){ usedNames[name]++; name=base+'_'+usedNames[name]+'.pdf'; } else usedNames[name]=1;
+      zip.file(name, doc.output('blob'));
+    });
+    var content=await zip.generateAsync({type:'blob'});
+    var url=URL.createObjectURL(content);
+    var a=document.createElement('a');
+    a.href=url; a.download='Gesamtuebersicht_'+D.months.join('_')+'_je_Filiale.zip';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 30000);
+    ovStatus('✓ ZIP mit '+D.fils.length+' Filial-PDFs heruntergeladen','var(--grn)');
   }).catch(function(e){ ovStatus('Fehler: '+e.message,'#C0392B'); });
 }
 
