@@ -4184,7 +4184,22 @@ function dpPopulateAddSel(){
   emps.forEach(function(e,i){if(!dpEmployees.some(function(x){return x.id===e.id;})){var o=document.createElement('option');o.value=i;o.textContent=e.name+' ['+e.id+']';sel.appendChild(o);}});
 }
 function dpSaveFromDOM(){document.querySelectorAll('.dp-inp').forEach(function(inp){var ek=inp.dataset.emp,dt=inp.dataset.date;if(!dpShifts[ek])dpShifts[ek]={};dpShifts[ek][dt]=inp.value;});}
-function dpAddFromList(){var sel=document.getElementById('dp-add-sel'),idx=sel.value;if(idx==='')return;var e=loadEmps().filter(function(x){return x.active!==false;})[parseInt(idx)];if(!e)return;if(dpEmployees.some(function(x){return x.id===e.id;})){toast('Bereits in der Liste!');return;}dpSaveFromDOM();dpEmployees.push({name:e.name,id:e.id});dpRenderEmpTags();dpRenderWeeks();dpPopulateAddSel();sel.value='';toast('✓ '+e.name);}
+// Wird hier jemand einer Filiale hinzugefügt, die weder seine Stammfiliale
+// noch eine bereits bekannte Zweitfiliale ist, wurde das bisher nie in
+// emps.zweit nachgetragen — mitarbeiter.html lädt pro Mitarbeiter aber NUR
+// die Pläne von Stammfiliale + bekannten Zweitfilialen (maMyStores() dort),
+// der hier veröffentlichte Dienstplan blieb für ihn/sie in der App komplett
+// unsichtbar (live gemeldet 30.11.2026, mehrere betroffene Mitarbeiter in
+// Ost UND West beim Nacherfassen gefunden). Deshalb hier automatisch nachtragen.
+function dpRegisterZweitIfNeeded(e,f){
+  if(!f) return;
+  var emps=loadEmps(), full=emps.find(function(x){return ''+x.id===''+e.id;});
+  if(!full || dpFilEq(full.filiale,f) || (full.zweit||[]).some(function(z){return dpFilEq(z,f);})) return;
+  full.zweit=(full.zweit||[]).concat([f]);
+  saveEmps(emps);
+  if(fbReady&&fbDb) fbDb.collection('emps').doc(''+full.id).set({zweit:full.zweit},{merge:true}).catch(function(err){console.warn('zweit auto-add',err);});
+}
+function dpAddFromList(){var sel=document.getElementById('dp-add-sel'),idx=sel.value;if(idx==='')return;var e=loadEmps().filter(function(x){return x.active!==false;})[parseInt(idx)];if(!e)return;if(dpEmployees.some(function(x){return x.id===e.id;})){toast('Bereits in der Liste!');return;}dpSaveFromDOM();dpEmployees.push({name:e.name,id:e.id});dpRegisterZweitIfNeeded(e,dpGetFiliale());dpRenderEmpTags();dpRenderWeeks();dpPopulateAddSel();sel.value='';toast('✓ '+e.name);}
 function dpAddManual(){var name=document.getElementById('dp-add-name').value.trim();if(!name)return;dpSaveFromDOM();dpEmployees.push({name:name,id:''});dpRenderEmpTags();dpRenderWeeks();document.getElementById('dp-add-name').value='';}
 function dpRemoveEmp(i){if(!confirm(dpEmployees[i].name+' entfernen?'))return;dpSaveFromDOM();delete dpShifts[dpEmpKey(dpEmployees[i])];dpEmployees.splice(i,1);dpRenderEmpTags();dpRenderWeeks();dpPopulateAddSel();}
 // Entfernt aus einem shifts-Objekt alle Einträge, deren Mitarbeiter NICHT (mehr)

@@ -48,6 +48,7 @@ const WEST_KOSTENSTELLEN = [
   '402414', // Bergheim-Dansweilerstraße - Fischenich
   '402416', // Bergisch Gladbach-Odenthaler Str. - Gärtner
   '402523', // Kaufland Essen
+  '402618', // K-Gelsenkirchen-Emscherstrasse
 ];
 // Ein zweites Automation-Konto (eigener Axonity/Welo-Login, eigene Filialen,
 // z.B. eine dritte Region) hat seine eigenen Kostenstellen nie in dieser
