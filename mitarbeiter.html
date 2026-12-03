@@ -481,7 +481,10 @@ window.onerror=function(msg,src,line){
 
   <!-- ── WARENEINGANG-REKLAMATION ── -->
   <div class="panel" id="p-we">
-    <div class="card" style="border:2px solid var(--grn)">
+    <!-- Deaktiviert (Auftrag t.duong 03.12.2026): Mitarbeiter sollen Lieferprobleme
+         nur noch über die Cygnologic-Reklamation unten melden. Markup/JS bleiben
+         erhalten (nur ausgeblendet), falls das wieder gebraucht wird. -->
+    <div class="card" style="border:2px solid var(--grn);display:none">
       <div class="card-title" data-i18n="we_quick_title">⚡ Schnellmeldung</div>
       <div class="info" data-i18n="we_quick_info"></div>
       <label data-i18n="lbl_we_quick_photos">Fotos (Lieferschein + Ware)</label>
@@ -502,7 +505,12 @@ window.onerror=function(msg,src,line){
         <button class="btn btn-grn" onclick="weQuickSubmit()" data-i18n="btn_we_quick_submit">⚡ Schnellmeldung senden</button>
       </div>
     </div>
-    <div class="card">
+    <!-- Deaktiviert (Auftrag t.duong 03.12.2026): siehe Hinweis oben bei
+         "⚡ Schnellmeldung" — nur noch über Cygnologic-Reklamation melden.
+         ACHTUNG: Dies ist der einzige Einstiegspunkt für die Collection
+         "wareneingang" — ohne dieses Formular bekommt der Schwan-Reklamation-
+         Assistent (index.html) keine neuen Meldungen mehr (bewusst akzeptiert). -->
+    <div class="card" style="display:none">
       <div class="card-title" data-i18n="we_title">🚚 Wareneingang-Reklamation</div>
       <div class="info" data-i18n="we_info"></div>
       <label data-i18n="lbl_we_lieferant">Lieferant</label>
