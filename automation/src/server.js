@@ -298,6 +298,68 @@ app.post('/internal/schwan-submit', requireManager, async (req, res) => {
   }
 });
 
+// ── Cygnologic Hub (Kartoffel Kuhn): Auftrags-Cache, Übersetzung, Einreichen ──
+// Drei Stufen (eine mehr als bei Schwan, da hier zusätzlich ein täglicher
+// Cache-Sync nötig ist, damit Mitarbeiter in mitarbeiter.html aus echten
+// Aufträgen/Artikeln wählen können, ohne dass bei jeder Meldung live
+// eingeloggt werden müsste):
+//  1. sync-cygnologic-orders.js — 1x/Tag per Cloud Scheduler (Shared-Secret)
+//     ODER manuell pro Filiale ("🔄 Aktualisieren"-Knopf, requireManager).
+//  2. sync-cygnologic-lookup.js — übersetzt offene Meldungen (KEIN
+//     Playwright), manuell (requireManager) ODER täglich 16:00 per Cloud
+//     Scheduler (Shared-Secret).
+//  3. sync-cygnologic-submit.js — reicht GENAU EINE Meldung ein, erst nach
+//     bestätigter confirmedSelection (requireManager), wie bei Schwan.
+app.post('/internal/cygnologic-orders-sync', async (req, res) => {
+  if (!SYNC_SHARED_SECRET || req.get('X-Sync-Secret') !== SYNC_SHARED_SECRET) {
+    return res.status(401).json({ error: 'unauthorized' });
+  }
+  try {
+    const result = await runFile('sync-cygnologic-orders.js', 'Cygnologic Auftrags-Cache (alle Filialen)', [], 20 * 60 * 1000);
+    res.status(result.ok ? 200 : 500).json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+app.post('/internal/cygnologic-orders-sync-manual', requireManager, async (req, res) => {
+  const marktNr = req.body && req.body.marktNr;
+  try {
+    const result = await runFile('sync-cygnologic-orders.js', `Cygnologic Auftrags-Cache${marktNr ? ' (' + marktNr + ')' : ''}`, marktNr ? [marktNr] : [], marktNr ? 3 * 60 * 1000 : 20 * 60 * 1000);
+    res.status(result.ok ? 200 : 500).json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+app.post('/internal/cygnologic-lookup', requireManager, async (req, res) => {
+  try {
+    const result = await runFile('sync-cygnologic-lookup.js', 'Cygnologic-Reklamation Vorschau', [], 5 * 60 * 1000);
+    res.status(result.ok ? 200 : 500).json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+app.post('/internal/cygnologic-lookup-scheduled', async (req, res) => {
+  if (!SYNC_SHARED_SECRET || req.get('X-Sync-Secret') !== SYNC_SHARED_SECRET) {
+    return res.status(401).json({ error: 'unauthorized' });
+  }
+  try {
+    const result = await runFile('sync-cygnologic-lookup.js', 'Cygnologic-Reklamation Vorschau (16 Uhr)', [], 5 * 60 * 1000);
+    res.status(result.ok ? 200 : 500).json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+app.post('/internal/cygnologic-submit', requireManager, async (req, res) => {
+  const reportId = req.body && req.body.reportId;
+  if (!reportId) return res.status(400).json({ error: 'reportId fehlt' });
+  try {
+    const result = await runFile('sync-cygnologic-submit.js', `Cygnologic-Reklamation einreichen (${reportId})`, [reportId], 5 * 60 * 1000);
+    res.status(result.ok ? 200 : 500).json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // ── Wochen-Check: Urlaub/Krankmeldung dieser Woche vs. Welo (nur lesen) ───
 // Manuell aus index.html angestoßen ("🔄 Vergleich neu laufen lassen"),
 // NICHT Teil von runAll()/dem täglichen Zeitplan — läuft nur, wenn ein

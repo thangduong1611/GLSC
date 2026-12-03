@@ -1,0 +1,300 @@
+// Gemeinsame Login- und Formular-Hilfsfunktionen für den Kartoffel-Kuhn-
+// Webshop (sushi.schwan-regiofruit.de, Shopware) + den darüber per SSO
+// erreichbaren "Cygnologic Hub" (hub.cygnologic.io) für Reklamationen.
+// Genutzt von sync-cygnologic-orders.js (nur lesen), sync-cygnologic-
+// lookup.js (kein Playwright nötig, siehe dort) und sync-cygnologic-
+// submit.js (schreibt eine echte Reklamation — nur nach ausdrücklicher
+// Freigabe im Cygnologic-Reklamation-Assistenten in index.html).
+//
+// Struktur live erkundet (03.12.2026, rein lesend, nie "Reklamation
+// einreichen" geklickt):
+//  - Login ist ein normales Shopware-Formular (#loginMail/#loginPassword),
+//    kein SSO/Keycloak wie bei Schwan-CMS.
+//  - Der SSO-Link "Cygnologic Hub (Reklamation)" (button.cygnologic-sso-link)
+//    öffnet den Hub in einem NEUEN Tab/Popup, bereits eingeloggt.
+//  - Der Hub selbst ist eine 4-Schritte-Wizard-SPA (Auftrag wählen →
+//    Artikel wählen → Fotos aufnehmen → Zusammenfassung). Anders als beim
+//    Schwan-CMS muss hier NICHTS erraten werden: der Nutzer wählt in der
+//    App (mitarbeiter.html) bereits den echten Auftrag + Artikel aus
+//    (siehe sync-cygnologic-orders.js-Cache), daher gibt es hier keine
+//    Fuzzy-Matching-Logik wie in schwan-client.js.
+//  - WICHTIG, live bestätigt: Schritt 3 (Fotos) zeigt bei MEHREREN
+//    ausgewählten Artikeln jeden Artikel NACHEINANDER ("Artikel 1 von 2"),
+//    nicht alle gleichzeitig. Außerdem ist "Etikettfoto" NICHT bei jedem
+//    Artikel Pflicht (z.B. lose Ware wie Kräuter/Gemüse hat keine
+//    Etikettfoto-Sektion) — uploadFotosForCurrentArticle() prüft deshalb
+//    live, welche Sektionen auf der Seite überhaupt vorhanden sind, statt
+//    das fix anzunehmen.
+//  - Die Mengen-Eingabe ist KEIN <input>, sondern ein +/- Stepper
+//    (button[aria-label="mehr"]/"weniger" + eine .tabular-nums-Anzeige).
+//
+// Wie bei schwan-client.js gilt: dies ist eine echte fremde Oberfläche,
+// kein Test-Mock — nach einem Layout-Update dort können einzelne Selektoren
+// (v.a. setMenge/uploadFotosForCurrentArticle, die live am wenigsten oft
+// durchgetestet wurden) einen Nachjustierungs-Durchlauf brauchen, genau wie
+// bei Schwan schon mehrfach nötig.
+
+const BASE_URL = 'https://sushi.schwan-regiofruit.de/';
+
+// Lädt die 31 Zugangsdaten {marktNr: {markt, login, password}}. Lokal aus
+// der gitignoreten automation/secrets/kartoffel-kuhn-webshop.json (wie bei
+// der einmaligen Extraktion aus der Zugangsdaten-Excel, Auftrag t.duong
+// 03.12.2026); auf Cloud Run (kein lokales Dateisystem mit diesem Secret)
+// stattdessen aus Secret Manager unter dem Namen
+// KARTOFFEL_KUHN_WEBSHOP_CREDS (JSON-Blob, region-unabhängig — einmal pro
+// GCP-Projekt, nicht pro Region, da alle 31 Filialen geteilt verwaltet
+// werden). Muss vor dem ersten echten Deploy einmalig per
+// `setSecret('KARTOFFEL_KUHN_WEBSHOP_CREDS', JSON.stringify(creds))`
+// angelegt werden (gleiche Mechanik wie migrate-secrets.ps1 für die
+// anderen Secrets).
+async function loadAllCreds() {
+  const fs = require('fs');
+  const path = require('path');
+  const localPath = path.join(__dirname, '..', 'secrets', 'kartoffel-kuhn-webshop.json');
+  if (fs.existsSync(localPath)) return JSON.parse(fs.readFileSync(localPath, 'utf8'));
+  const { getSecret } = require('./secrets-client');
+  const raw = await getSecret('KARTOFFEL_KUHN_WEBSHOP_CREDS');
+  if (!raw) throw new Error('Keine Kartoffel-Kuhn-Zugangsdaten gefunden (weder lokale Datei noch Secret Manager "KARTOFFEL_KUHN_WEBSHOP_CREDS").');
+  return JSON.parse(raw);
+}
+
+async function login(page, cred) {
+  await page.goto(BASE_URL, { waitUntil: 'networkidle' });
+  const cookieBtn = page.locator('button:has-text("Nur technisch notwendige")').first();
+  if (await cookieBtn.count()) await cookieBtn.click().catch(() => {});
+  await page.waitForTimeout(500);
+  await page.fill('#loginMail', cred.login);
+  await page.fill('#loginPassword', cred.password);
+  await page.locator('form:has(#loginPassword) button[type="submit"]').first().click({ force: true });
+  await page.waitForLoadState('networkidle').catch(() => {});
+  await page.waitForTimeout(2000);
+  const errLines = (await page.locator('body').innerText().catch(() => '')).split('\n').filter((l) => /falsch|ungültig|invalid/i.test(l));
+  if (errLines.length) throw new Error('Login bei Kartoffel-Kuhn-Webshop fehlgeschlagen: ' + errLines.join(' | '));
+
+  // "Ihr Liefertermin"-Modal nach Login wegklicken, falls vorhanden.
+  const verstandenBtn = page.locator('button:has-text("Verstanden")').first();
+  if (await verstandenBtn.count()) {
+    await verstandenBtn.click({ timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(500);
+  }
+}
+
+// Öffnet den Cygnologic Hub über den SSO-Link. Der Hub öffnet sich in einem
+// neuen Tab/Popup — wird einer erkannt, wird DAS als "hub"-Seite genutzt,
+// sonst (Layout-Änderung?) die aktuelle Seite selbst.
+async function openCygnologicHub(page) {
+  const cygLink = page.locator('text=/Cygnologic/i').first();
+  if (!(await cygLink.count())) throw new Error('"Cygnologic Hub"-Link nicht gefunden — ist der Webshop-Login fehlgeschlagen oder hat sich die Navigation geändert?');
+  const [popup] = await Promise.all([
+    page.context().waitForEvent('page', { timeout: 15000 }).catch(() => null),
+    cygLink.click(),
+  ]);
+  const hub = popup || page;
+  await hub.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
+  await hub.waitForTimeout(1500);
+  return hub;
+}
+
+async function startNewReklamation(hub) {
+  await hub.locator('text=Neue Reklamation').first().click();
+  await hub.waitForTimeout(2500);
+}
+
+// Schritt 1 (Auftrag wählen) — liest die sichtbaren Auftrags-Karten, OHNE
+// eine davon auszuwählen. Format pro Karte: "#<Nr>\nBestellt <Datum>\n...
+// \n<N> Artikel" + ein Status-Badge-Text irgendwo dazwischen.
+async function readAuftragCandidates(hub) {
+  // Leaf-Knoten mit "#<Nr>" suchen (nicht irgendeinen Vorfahren, der
+  // denselben Text enthält — sonst entstehen Duplikate derselben Karte),
+  // dann von dort zur Karten-Wurzel hoch für Datum/Status/Artikelzahl.
+  const texts = await hub.evaluate(() => {
+    const out = [];
+    document.querySelectorAll('*').forEach((el) => {
+      if (el.children.length > 0) return;
+      const t = (el.textContent || '').trim();
+      if (!/^#\d+$/.test(t) || el.offsetParent === null) return;
+      // Hochklettern, aber NUR solange der Vorfahre noch genau EINE
+      // "#Nr"-Referenz enthält — sobald ein Schritt eine zweite einführt,
+      // ist die Karten-Grenze überschritten (gemeinsamer Listen-Container),
+      // einen Schritt zurück bleiben.
+      let node = el;
+      for (let i = 0; i < 6 && node.parentElement; i++) {
+        const parent = node.parentElement;
+        const count = (parent.textContent.match(/#\d+/g) || []).length;
+        if (count > 1) break;
+        node = parent;
+      }
+      out.push(node.innerText || t);
+    });
+    return out;
+  });
+  const seen = new Set();
+  const out = [];
+  for (const text of texts) {
+    const auftragNr = (text.match(/#(\d+)/) || [])[1];
+    if (!auftragNr || seen.has(auftragNr)) continue;
+    seen.add(auftragNr);
+    const datum = (text.match(/Bestellt (\d{2}\.\d{2}\.\d{4})/) || [])[1] || null;
+    const artikelCount = (text.match(/(\d+)\s*Artikel/) || [])[1] || null;
+    const status = (text.match(/(Offen|Verpackt|Versendet|Teilw\. versendet|Verzögert|Teilw\. zugestellt|Zugestellt)/) || [])[1] || null;
+    out.push({ auftragNr, datum, status, artikelCount: artikelCount ? parseInt(artikelCount, 10) : null, raw: text.trim() });
+  }
+  return out;
+}
+
+async function selectAuftrag(hub, auftragNr) {
+  const card = hub.locator('text=/^#' + auftragNr + '\\b/').first();
+  if (!(await card.count())) throw new Error('Auftrag #' + auftragNr + ' nicht in der Liste gefunden.');
+  await card.click();
+  await hub.waitForTimeout(2000);
+}
+
+// Schritt 2 (Artikel wählen) — liest die Artikel-Karten des gewählten
+// Auftrags, OHNE eine davon auszuwählen. Jede Karte ist ein <button>, Text
+// z.B. "Diversey - Soft Care Spray, ...\nAF10110\n1 Stück bestellt".
+async function readArtikelCandidates(hub) {
+  const cards = await hub.locator('button').filter({ hasText: /AF[\w-]+/ }).all();
+  const out = [];
+  for (const card of cards) {
+    const text = (await card.innerText()).trim();
+    const code = (text.match(/\b(AF[\w-]+)\b/) || [])[1];
+    const qty = (text.match(/(\d+)\s*(Stück|Kisten|Karton)\s*bestellt/) || [])[1];
+    if (!code) continue;
+    const name = text.split('\n')[0].replace(/\s*(📷|Foto)\s*$/, '').trim();
+    out.push({ code, name, mengeBestellt: qty ? parseInt(qty, 10) : null, raw: text });
+  }
+  return out;
+}
+
+async function selectArtikel(hub, artikelCode) {
+  const card = hub.locator('button').filter({ hasText: artikelCode }).first();
+  if (!(await card.count())) throw new Error('Artikel ' + artikelCode + ' nicht in der Liste des gewählten Auftrags gefunden.');
+  await card.click();
+  await hub.waitForTimeout(1000);
+}
+
+// Setzt die Menge über den +/- Stepper der ZULETZT ausgewählten/sichtbaren
+// Artikel-Detailkarte (live bestätigt: button[aria-label="mehr"/"weniger"]
+// + eine .tabular-nums-Zahlenanzeige dazwischen). Lässt die Einheit
+// (Stück/Kisten) unangetastet auf der Standard-Auswahl.
+async function setMenge(hub, n) {
+  // Nur die GERADE ausgeklappte Artikel-Detailkarte zeigt den Stepper
+  // (andere ausgewählte Artikel sind zu dem Zeitpunkt eingeklappt) — daher
+  // über aria-label statt über die "MENGE"-Überschrift (Playwrights
+  // text=-Locator matched dort unzuverlässig einen zu großen Vorfahren),
+  // und davon die LETZTE sichtbare, die zum zuletzt angeklickten Artikel
+  // gehört.
+  const minusBtn = hub.locator('button[aria-label="weniger"]:visible').last();
+  const plusBtn = hub.locator('button[aria-label="mehr"]:visible').last();
+  if (!(await plusBtn.count())) throw new Error('Mengen-Stepper nicht gefunden — wurde vorher ein Artikel ausgewählt?');
+  const valueEl = plusBtn.locator('xpath=preceding-sibling::div[1]//*[contains(@class,"tabular-nums")]');
+  for (let guard = 0; guard < 50; guard++) {
+    const current = parseInt((await valueEl.textContent() || '0').trim(), 10) || 0;
+    if (current === n) return;
+    await (current < n ? plusBtn : minusBtn).click();
+    await hub.waitForTimeout(150);
+  }
+  throw new Error('Menge konnte nicht auf ' + n + ' gesetzt werden (Stepper reagiert nicht wie erwartet).');
+}
+
+async function selectGrund(hub, grundLabel) {
+  const btn = hub.locator('text=REKLAMATIONSGRUND').first().locator('xpath=..').getByText(grundLabel, { exact: true }).first();
+  if (!(await btn.count())) throw new Error('Reklamationsgrund "' + grundLabel + '" nicht gefunden — gültige Werte: Qualitätsmangel, Falsche Menge, Falscher Artikel.');
+  await btn.click();
+  await hub.waitForTimeout(500);
+}
+
+// Zurück von Schritt 2 (Artikel wählen) zu Schritt 1 (Auftrag wählen) —
+// genutzt von sync-cygnologic-orders.js, um nacheinander mehrere Aufträge
+// desselben Wizard-Durchlaufs auszulesen, ohne jedes Mal neu einzuloggen.
+async function goBackToAuftragWahl(hub) {
+  await hub.locator('button:has-text("Zurück")').first().click();
+  await hub.waitForTimeout(1500);
+}
+
+// Schritt 2 -> Schritt 3.
+async function goToFotos(hub) {
+  await hub.locator('button:has-text("Weiter")').first().click({ timeout: 10000 });
+  await hub.waitForTimeout(2000);
+}
+
+// Schritt 3 ist PRO ARTIKEL (bei mehreren Artikeln: "Artikel X von N",
+// nacheinander). Lädt für den GERADE sichtbaren Artikel Produktfoto (immer
+// versucht) und Etikettfoto (nur falls diese Sektion auf der Seite
+// tatsächlich existiert — manche Artikel, z.B. lose Ware, haben keine) hoch,
+// dann klickt "Weiter" (nächster Artikel) oder "Zur Zusammenfassung"
+// (letzter Artikel). Gibt true zurück, wenn danach Schritt 4 erreicht ist.
+async function uploadFotosForCurrentArticleAndContinue(hub, { produktFotoDataUrl, etikettFotoDataUrl }) {
+  const fs = require('fs');
+  const os = require('os');
+  const path = require('path');
+  const writeTmp = (dataUrl, tag) => {
+    const m = /^data:(image\/\w+);base64,(.+)$/.exec(dataUrl || '');
+    if (!m) return null;
+    const ext = m[1].split('/')[1] || 'jpg';
+    const p = path.join(os.tmpdir(), `cygnologic-${tag}-${Date.now()}.${ext}`);
+    fs.writeFileSync(p, Buffer.from(m[2], 'base64'));
+    return p;
+  };
+
+  const produktHeading = hub.locator('text=Produktfoto').first();
+  if (await produktHeading.count()) {
+    const input = produktHeading.locator('xpath=following::input[@type="file"][1]');
+    const p = writeTmp(produktFotoDataUrl, 'produkt');
+    if (p) { await input.setInputFiles(p); fs.unlinkSync(p); await hub.waitForTimeout(800); }
+  }
+  const etikettHeading = hub.locator('text=Etikettfoto').first();
+  if (await etikettHeading.count()) {
+    if (etikettFotoDataUrl) {
+      const input = etikettHeading.locator('xpath=following::input[@type="file"][1]');
+      const p = writeTmp(etikettFotoDataUrl, 'etikett');
+      if (p) { await input.setInputFiles(p); fs.unlinkSync(p); await hub.waitForTimeout(800); }
+    }
+  }
+
+  const zurZusammenfassung = hub.locator('button:has-text("Zur Zusammenfassung")').first();
+  const weiter = hub.locator('button:has-text("Weiter")').first();
+  if (await zurZusammenfassung.count() && await zurZusammenfassung.isEnabled().catch(() => false)) {
+    await zurZusammenfassung.click();
+    await hub.waitForTimeout(2000);
+    return true;
+  }
+  if (await weiter.count() && await weiter.isEnabled().catch(() => false)) {
+    await weiter.click();
+    await hub.waitForTimeout(2000);
+    return false;
+  }
+  throw new Error('Weder "Zur Zusammenfassung" noch "Weiter" ist nach dem Foto-Upload aktiv — fehlt ein Pflichtfoto?');
+}
+
+// Liest den Namen/Code des Artikels, der GERADE in Schritt 3 angezeigt wird
+// (um reportedItems richtig zuzuordnen, falls die Wizard-Reihenfolge nicht
+// der Auswahl-Reihenfolge entspricht).
+async function currentFotoStepArtikel(hub) {
+  const text = await hub.locator('main, body').first().innerText().catch(() => '');
+  const code = (text.match(/\b(AF[\w-]+)\b/) || [])[1] || null;
+  return { code };
+}
+
+async function setNotiz(hub, text) {
+  if (!text) return;
+  const area = hub.locator('textarea[placeholder*="Weitere Hinweise"], textarea[placeholder*="Hinweise"]').first();
+  if (await area.count()) await area.fill(text);
+}
+
+// Die EINZIGE Stelle, die wirklich eine Reklamation erstellt. Wird nur von
+// sync-cygnologic-submit.js aufgerufen, und dort nur nach bestätigter
+// confirmedSelection + außerhalb von CYGNOLOGIC_DRY_RUN.
+async function submitReklamation(hub) {
+  await hub.locator('button:has-text("Reklamation einreichen")').first().click();
+  await hub.waitForTimeout(3000);
+}
+
+module.exports = {
+  loadAllCreds,
+  login, openCygnologicHub, startNewReklamation,
+  readAuftragCandidates, selectAuftrag, goBackToAuftragWahl,
+  readArtikelCandidates, selectArtikel, setMenge, selectGrund,
+  goToFotos, uploadFotosForCurrentArticleAndContinue, currentFotoStepArtikel,
+  setNotiz, submitReklamation,
+};

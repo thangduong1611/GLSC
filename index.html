@@ -450,6 +450,18 @@ window.onerror=function(msg,src,line){
     <div id="schwan-stat" style="font-size:12px;margin-top:8px;color:var(--mut)"></div>
     <div id="schwan-list" style="margin-top:10px"></div>
   </div>
+  <!-- Mitarbeiter wählt Auftrag+Artikel bereits selbst aus dem echten Cygnologic-
+       Katalog (cygnologic_orders) — hier nur noch Notiz prüfen/anpassen und
+       einreichen, kein Raten wie bei Schwan nötig. -->
+  <div class="card" id="cyg-card" style="display:none">
+    <div class="card-title">📦 Cygnologic-Reklamation Assistent <span class="badge badge-amb" id="cyg-badge" style="display:none">0</span></div>
+    <div class="info">Mitarbeiter melden Lieferprobleme beim Kartoffel-Kuhn-Webshop direkt in der App und wählen dabei selbst den echten Auftrag + Artikel aus dem Cygnologic Hub. Hier die (automatisch übersetzte) Notiz prüfen/anpassen und einreichen — <strong>nichts wird ohne deine Freigabe im Cygnologic Hub erstellt.</strong></div>
+    <div class="btn-row">
+      <button class="btn" onclick="cygRun()" id="cyg-run-btn" style="flex:1;justify-content:center">🔄 Übersetzungen neu laden</button>
+    </div>
+    <div id="cyg-stat" style="font-size:12px;margin-top:8px;color:var(--mut)"></div>
+    <div id="cyg-list" style="margin-top:10px"></div>
+  </div>
   <div class="card">
     <div class="card-title">🚚 Wareneingang-Reklamationen <span class="badge badge-red" id="we-live-count">0</span></div>
     <div class="info">Mitarbeiter melden Probleme bei Lieferungen (fehlende/beschädigte/nicht frische Ware) hier statt per WhatsApp. Bei jeder Meldung: <strong>📋 Text kopieren</strong> + <strong>⬇️ Fotos</strong> herunterladen, dann bei <a href="https://cms.schwan-asiafood.de/complaints" target="_blank" rel="noopener">cms.schwan-asiafood.de/complaints</a> einfügen und selbst absenden.</div>
@@ -6018,6 +6030,7 @@ function regionRenderSwitcher(){
   if(typeof urRulesRender==='function') urRulesRender();
   if(typeof wsRenderToggle==='function') wsRenderToggle();
   if(typeof schwanBindRegion==='function') schwanBindRegion();
+  if(typeof cygBindRegion==='function') cygBindRegion();
   var wrap=document.getElementById('region-switcher-wrap');
   var label=document.getElementById('region-switcher-label');
   if(!wrap||!label) return;
@@ -7834,6 +7847,94 @@ function schwanSubmit(id){
       if(!res.ok){ stat.textContent='⚠️ Fehler: '+(res.d.error||'unbekannt'); stat.style.color='#C0392B'; return; }
       stat.textContent='✓ Reklamation erstellt!'; stat.style.color='#1E8449';
       toast('✓ Bei Schwan eingereicht');
+    }).catch(function(e){ stat.textContent='⚠️ Fehler: '+e.message; stat.style.color='#C0392B'; });
+}
+
+// ════════ CYGNOLOGIC-REKLAMATION ASSISTENT (sync-cygnologic-lookup.js/-submit.js) ════════
+// Anders als bei Schwan hat der Mitarbeiter Auftrag+Artikel+Menge+Grund in
+// mitarbeiter.html bereits selbst aus dem echten Cygnologic-Katalog gewählt
+// (cygnologic_orders) — hier gibt es nichts zu erraten, nur die übersetzte
+// Notiz zu prüfen/anzupassen und PRO Meldung einzeln freizugeben, bevor
+// irgendetwas im Cygnologic Hub wirklich erstellt wird.
+var cygUnsub=null, cygMatches=[];
+function cygBindRegion(){
+  var card=document.getElementById('cyg-card');
+  if(card) card.style.display=(activeRegion && REGION_SYNC_URL[activeRegion])?'block':'none';
+  if(cygUnsub){ try{cygUnsub();}catch(e){} cygUnsub=null; }
+  cygMatches=[];
+  if(!fbReady||!fbDb||!activeRegion||!REGION_SYNC_URL[activeRegion]){ cygRender(); return; }
+  cygUnsub=fbDb.collection('cygnologic_matches').where('region','==',activeRegion).onSnapshot(function(snap){
+    var raw=[]; snap.forEach(function(doc){ raw.push({docId:doc.id, ref:doc.ref, d:doc.data()||{}}); });
+    cygMatches=raw;
+    cygRender();
+  }, function(e){ console.warn('cygnologic_matches', e); });
+}
+function cygRun(){
+  var syncUrl=REGION_SYNC_URL[activeRegion]; if(!syncUrl) return;
+  var btn=document.getElementById('cyg-run-btn'), stat=document.getElementById('cyg-stat');
+  btn.disabled=true; stat.textContent='⏳ Übersetze offene Meldungen…'; stat.style.color='#6B6860';
+  firebase.auth().currentUser.getIdToken().then(function(idToken){
+    return fetch(syncUrl+'/internal/cygnologic-lookup', { method:'POST', headers:{ Authorization:'Bearer '+idToken } });
+  }).then(function(r){ return r.json().then(function(d){ return {ok:r.ok, d:d}; }); })
+    .then(function(res){
+      btn.disabled=false;
+      if(!res.ok){ stat.textContent='⚠️ Fehler: '+(res.d.error||'unbekannt'); stat.style.color='#C0392B'; return; }
+      stat.textContent='✓ Übersetzungen aktualisiert.'; stat.style.color='#1E8449';
+    }).catch(function(e){ btn.disabled=false; stat.textContent='⚠️ Fehler: '+e.message; stat.style.color='#C0392B'; });
+}
+function cygRender(){
+  var box=document.getElementById('cyg-list'), badge=document.getElementById('cyg-badge');
+  if(!box) return;
+  var pending=cygMatches.filter(function(m){ return m.d.status==='ready_for_review'; });
+  var errors=cygMatches.filter(function(m){ return m.d.status==='lookup_error'||m.d.status==='submit_error'; });
+  if(badge){ badge.style.display=pending.length?'inline-block':'none'; badge.textContent=pending.length; }
+  if(!pending.length && !errors.length){ box.innerHTML='<div style="font-size:13px;color:var(--mut)">Keine offenen Cygnologic-Meldungen.</div>'; return; }
+  box.innerHTML = errors.map(function(m){
+    return '<div style="padding:10px;border:1px solid #F5C6CB;background:#FDEDEE;border-radius:6px;margin-bottom:8px;font-size:13px">'
+      +'<strong>'+(m.d.filiale||'?')+'</strong> — Fehler: '+(m.d.lookupError||m.d.submitError||'unbekannt')
+      +'</div>';
+  }).join('') + pending.map(cygRenderCard).join('');
+}
+function cygRenderCard(m){
+  var d=m.d, id=m.docId;
+  var items=d.items||[];
+  var itemsHtml=items.map(function(it){
+    return '<div style="padding:8px;background:var(--bg);border-radius:6px;margin-bottom:6px;font-size:13px">'
+      +'<strong>'+uglXmlEscape(it.artikelName||it.artikelCode||'?')+'</strong> ('+uglXmlEscape(it.artikelCode||'')+')'
+      +' · '+(it.menge!=null?it.menge:'?')+' Stück · '+uglXmlEscape(it.grund||'')
+      +(it.produktFoto?' · 📷 Produkt':'')+(it.etikettFoto?' · 📷 Etikett':'')
+      +'</div>';
+  }).join('');
+  return '<div style="padding:12px;border:1px solid #E8E4E0;border-radius:6px;margin-bottom:10px">'
+    +'<div style="margin-bottom:6px"><strong>'+(d.empName||'?')+'</strong> · '+(d.filiale||'')+'<br>'
+    +'<span style="font-size:12px;color:var(--mut)">Auftrag #'+(d.auftragNr||'?')+(d.auftragDatum?' · '+fmtDate(d.auftragDatum):'')+'</span></div>'
+    +itemsHtml
+    +'<label style="font-size:11px">Notiz (wird so im Cygnologic Hub eingetragen)</label><textarea id="cyg-note-'+id+'" rows="2">'+uglXmlEscape(d.translatedNote||d.originalNote||'')+'</textarea>'
+    +'<div class="btn-row" style="margin-top:8px">'
+    +'<button class="btn btn-grn" onclick="cygManagerSubmit(\''+id+'\')" style="flex:1;justify-content:center">✅ In Cygnologic Hub einreichen</button>'
+    +'</div>'
+    +'<div id="cyg-substat-'+id+'" style="font-size:12px;margin-top:6px;font-weight:600"></div>'
+    +'</div>';
+}
+function cygManagerSubmit(id){
+  var m=cygMatches.find(function(x){return x.docId===id;}); if(!m) return;
+  var stat=document.getElementById('cyg-substat-'+id);
+  var finalNote=(document.getElementById('cyg-note-'+id)||{}).value||'';
+  if(!confirm('Reklamation für "'+(m.d.filiale||'?')+'" jetzt wirklich im Cygnologic Hub erstellen?\n\nAuftrag: #'+(m.d.auftragNr||'?')+'\nArtikel: '+((m.d.items||[]).length))) return;
+  stat.textContent='⏳ Wird gespeichert und eingereicht… (kann eine Minute dauern)'; stat.style.color='#6B6860';
+  m.ref.update({confirmedSelection:{finalNote:finalNote}}).then(function(){
+    var syncUrl=REGION_SYNC_URL[activeRegion];
+    return firebase.auth().currentUser.getIdToken().then(function(idToken){
+      return fetch(syncUrl+'/internal/cygnologic-submit', {
+        method:'POST', headers:{'Content-Type':'application/json', Authorization:'Bearer '+idToken},
+        body: JSON.stringify({reportId:id})
+      });
+    });
+  }).then(function(r){ return r.json().then(function(d){ return {ok:r.ok, d:d}; }); })
+    .then(function(res){
+      if(!res.ok){ stat.textContent='⚠️ Fehler: '+(res.d.error||'unbekannt'); stat.style.color='#C0392B'; return; }
+      stat.textContent='✓ Reklamation erstellt!'; stat.style.color='#1E8449';
+      toast('✓ Bei Cygnologic Hub eingereicht');
     }).catch(function(e){ stat.textContent='⚠️ Fehler: '+e.message; stat.style.color='#C0392B'; });
 }
 

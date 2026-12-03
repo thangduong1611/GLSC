@@ -547,6 +547,30 @@ window.onerror=function(msg,src,line){
         <button class="btn btn-grn" onclick="weSubmit()" data-i18n="btn_we_submit">📤 Reklamation senden</button>
       </div>
     </div>
+    <div class="card">
+      <div class="card-title" data-i18n="cyg_title">📦 Kartoffel-Kuhn-Reklamation</div>
+      <div class="info" data-i18n="cyg_info"></div>
+      <div id="cyg-no-orders" style="display:none;font-size:13px;color:var(--mut);margin-bottom:10px" data-i18n="cyg_no_orders"></div>
+      <div id="cyg-form-wrap" style="display:none">
+        <label data-i18n="cyg_lbl_auftrag">Auftrag wählen</label>
+        <select id="cyg-auftrag" onchange="cygSelectAuftrag()"></select>
+        <div id="cyg-items"></div>
+        <div class="btn-row">
+          <button class="btn" onclick="cygAddArtikel()" data-i18n="cyg_btn_add_artikel">➕ Artikel hinzufügen</button>
+        </div>
+        <label data-i18n="cyg_lbl_note" style="margin-top:14px">Zusätzliche Notiz</label>
+        <textarea id="cyg-note" data-i18n-placeholder="cyg_note_placeholder" placeholder=""></textarea>
+        <div style="margin-top:14px">
+          <div style="height:6px;border-radius:4px;background:var(--brd);overflow:hidden">
+            <div id="cyg-budget-bar" style="height:100%;width:0%;background:var(--red);transition:width .2s"></div>
+          </div>
+          <div id="cyg-budget-txt" style="font-size:11px;color:var(--mut);margin-top:4px"></div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-grn" onclick="cygSubmit()" data-i18n="cyg_btn_submit">📤 Reklamation melden</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- ── UMLAGERUNG (Warenausleihe zwischen Filialen) ── -->
@@ -2783,6 +2807,14 @@ de:{_name:'Deutsch',
  we_need_items:'Bitte mindestens einen Artikel hinzufügen.',we_need_artikel:'Bitte bei jedem Artikel den Namen angeben.',we_need_fehlerart:'Bitte bei jedem Artikel die Art des Problems wählen.',
  we_need_ganze_beschreibung:'Bitte kurz beschreiben, was passiert ist.',
  we_photo_budget_txt:'{kb} KB von {max} KB Fotos verwendet',we_photo_too_big:'Foto zu groß – Fotos in diesem Bericht zusammen: {kb} KB von {max} KB erlaubt. Bitte ein anderes Foto entfernen oder erneut aufnehmen.',
+ cyg_title:'📦 Kartoffel-Kuhn-Reklamation',cyg_info:'Lieferprobleme beim Kartoffel-Kuhn-Webshop melden. Wähle den betroffenen Auftrag und die betroffenen Artikel aus der Liste – dein Gebietsleiter prüft die Meldung und reicht sie im Cygnologic Hub ein.',
+ cyg_no_orders:'Für deine Filiale sind noch keine Aufträge geladen. Bitte später erneut versuchen oder den Gebietsleiter informieren.',cyg_lbl_auftrag:'Auftrag wählen',cyg_auftrag_placeholder:'— Auftrag wählen —',
+ cyg_lbl_artikel:'Artikel',cyg_btn_add_artikel:'➕ Artikel hinzufügen',cyg_lbl_menge:'Menge (beanstandet)',cyg_lbl_grund:'Was ist das Problem?',
+ cyg_grund_qualitaet:'Qualitätsmangel',cyg_grund_menge:'Falsche Menge',cyg_grund_artikel:'Falscher Artikel',
+ cyg_lbl_foto_produkt:'Foto vom Produkt',cyg_lbl_foto_etikett:'Foto vom Etikett (falls vorhanden)',cyg_lbl_note:'Zusätzliche Notiz',cyg_note_placeholder:'z.B. Verschluss der Flasche ist defekt',
+ cyg_btn_submit:'📤 Reklamation melden',cyg_need_auftrag:'Bitte zuerst einen Auftrag wählen.',cyg_need_artikel:'Bitte mindestens einen Artikel hinzufügen.',
+ cyg_need_menge:'Bitte bei jedem Artikel die Menge angeben.',cyg_need_grund:'Bitte bei jedem Artikel den Grund wählen.',cyg_need_foto:'Bitte bei jedem Artikel mindestens ein Produktfoto hochladen.',
+ cyg_max_items:'Maximal 3 Artikel pro Meldung – bitte weitere Probleme separat melden.',cyg_sent:'✓ Reklamation gemeldet – dein Gebietsleiter prüft sie.',cyg_fail:'Fehler: ',
  nav_ug:'Umlagerung',ug_title:'🔄 Umlagerung',
  ug_info:'Hast du Ware informell aus einer anderen Filiale mitgenommen (z.B. weil dort etwas fehlte)? Bitte hier melden, damit nichts vergessen wird — dein Gebietsleiter überträgt es monatlich in die Umlagerungsliste.',
  nav_is:'Inspektion',is_title:'🔍 Inspektion-Fotos',is_info:'Fotos für die nächste Inspektion (Mitti/SafetyCulture) direkt hier hochladen — dein Gebietsleiter trägt sie dann drüben ein. Fotos desselben Tages landen automatisch zusammen.',
@@ -2930,6 +2962,14 @@ vi:{_name:'Tiếng Việt',
  we_need_items:'Vui lòng thêm ít nhất một mặt hàng.',we_need_artikel:'Vui lòng nhập tên cho mỗi mặt hàng.',we_need_fehlerart:'Vui lòng chọn loại vấn đề cho mỗi mặt hàng.',
  we_need_ganze_beschreibung:'Vui lòng mô tả ngắn gọn chuyện gì đã xảy ra.',
  we_photo_budget_txt:'Đã dùng {kb} KB / {max} KB cho ảnh',we_photo_too_big:'Ảnh quá lớn – tổng dung lượng ảnh trong báo cáo này: {kb} KB / {max} KB cho phép. Vui lòng xóa bớt ảnh hoặc chụp lại.',
+ cyg_title:'📦 Báo lỗi hàng Kartoffel-Kuhn',cyg_info:'Báo lỗi giao hàng từ Kartoffel-Kuhn-Webshop. Chọn đúng đơn hàng và mặt hàng bị lỗi từ danh sách – Gebietsleiter sẽ kiểm tra và gửi vào Cygnologic Hub.',
+ cyg_no_orders:'Filiale của bạn chưa có đơn hàng nào được tải. Vui lòng thử lại sau hoặc báo cho Gebietsleiter.',cyg_lbl_auftrag:'Chọn đơn hàng (Auftrag)',cyg_auftrag_placeholder:'— Chọn đơn hàng —',
+ cyg_lbl_artikel:'Mặt hàng',cyg_btn_add_artikel:'➕ Thêm mặt hàng',cyg_lbl_menge:'Số lượng bị lỗi',cyg_lbl_grund:'Vấn đề là gì?',
+ cyg_grund_qualitaet:'Lỗi chất lượng',cyg_grund_menge:'Sai số lượng',cyg_grund_artikel:'Sai mặt hàng',
+ cyg_lbl_foto_produkt:'Ảnh sản phẩm',cyg_lbl_foto_etikett:'Ảnh nhãn/tem (nếu có)',cyg_lbl_note:'Ghi chú thêm',cyg_note_placeholder:'VD: nắp chai bị hỏng, không bấm được',
+ cyg_btn_submit:'📤 Gửi báo lỗi',cyg_need_auftrag:'Vui lòng chọn đơn hàng trước.',cyg_need_artikel:'Vui lòng thêm ít nhất một mặt hàng.',
+ cyg_need_menge:'Vui lòng nhập số lượng cho mỗi mặt hàng.',cyg_need_grund:'Vui lòng chọn lý do cho mỗi mặt hàng.',cyg_need_foto:'Vui lòng tải lên ít nhất 1 ảnh sản phẩm cho mỗi mặt hàng.',
+ cyg_max_items:'Tối đa 3 mặt hàng/báo cáo – vui lòng báo riêng cho các lỗi khác.',cyg_sent:'✓ Đã gửi báo lỗi – Gebietsleiter sẽ kiểm tra.',cyg_fail:'Lỗi: ',
  nav_ug:'Chuyển hàng',ug_title:'🔄 Chuyển hàng giữa tiệm',
  nav_is:'Kiểm tra',is_title:'🔍 Ảnh kiểm tra (Inspektion)',is_info:'Tải ảnh cho đợt kiểm tra (Mitti/SafetyCulture) ngay tại đây - Gebietsleiter sẽ nhập vào bên đó sau. Ảnh chụp cùng ngày sẽ tự gộp vào cùng 1 đợt.',
  is_status_open:'Hôm nay đang mở: đã tải {n} ảnh.',is_status_none:'Hôm nay chưa có đợt kiểm tra nào - ảnh đầu tiên sẽ tự tạo đợt mới.',is_photo_ok:'✓ Đã tải ảnh lên',is_del_confirm:'Bạn có chắc muốn xóa ảnh này?',is_fail:'Lỗi: ',
@@ -3077,6 +3117,14 @@ en:{_name:'English',
  we_need_items:'Please add at least one item.',we_need_artikel:'Please enter a name for every item.',we_need_fehlerart:'Please choose a problem type for every item.',
  we_need_ganze_beschreibung:'Please briefly describe what happened.',
  we_photo_budget_txt:'{kb} KB of {max} KB used for photos',we_photo_too_big:'Photo too big – total photos in this report: {kb} KB of {max} KB allowed. Please remove a photo or retake it.',
+ cyg_title:'📦 Kartoffel-Kuhn Delivery Complaint',cyg_info:'Report delivery problems from the Kartoffel-Kuhn webshop. Pick the affected order and the affected items from the list – your area manager will review and submit it in the Cygnologic Hub.',
+ cyg_no_orders:'No orders have been loaded for your store yet. Please try again later or let your area manager know.',cyg_lbl_auftrag:'Select order',cyg_auftrag_placeholder:'— Select order —',
+ cyg_lbl_artikel:'Item',cyg_btn_add_artikel:'➕ Add item',cyg_lbl_menge:'Quantity affected',cyg_lbl_grund:'What is the problem?',
+ cyg_grund_qualitaet:'Quality defect',cyg_grund_menge:'Wrong quantity',cyg_grund_artikel:'Wrong item',
+ cyg_lbl_foto_produkt:'Photo of the product',cyg_lbl_foto_etikett:'Photo of the label (if applicable)',cyg_lbl_note:'Additional note',cyg_note_placeholder:'e.g. bottle cap is broken',
+ cyg_btn_submit:'📤 Submit complaint',cyg_need_auftrag:'Please select an order first.',cyg_need_artikel:'Please add at least one item.',
+ cyg_need_menge:'Please enter a quantity for every item.',cyg_need_grund:'Please select a reason for every item.',cyg_need_foto:'Please upload at least one product photo for every item.',
+ cyg_max_items:'Maximum 3 items per report – please report other problems separately.',cyg_sent:'✓ Complaint submitted – your area manager will review it.',cyg_fail:'Error: ',
  nav_ug:'Stock Transfer',ug_title:'🔄 Stock Transfer',
  nav_is:'Inspection',is_title:'🔍 Inspection photos',is_info:'Upload photos for the next inspection (Mitti/SafetyCulture) right here — your area manager enters them over there afterwards. Photos from the same day are grouped together automatically.',
  is_status_open:'Open today: {n} photo(s) uploaded.',is_status_none:'No inspection started today yet — the first photo starts one automatically.',is_photo_ok:'✓ Photo uploaded',is_del_confirm:'Really delete this photo?',is_fail:'Error: ',
@@ -3224,6 +3272,14 @@ th:{_name:'ไทย',
  we_need_items:'กรุณาเพิ่มสินค้าอย่างน้อยหนึ่งรายการ',we_need_artikel:'กรุณาระบุชื่อสินค้าทุกรายการ',we_need_fehlerart:'กรุณาเลือกประเภทปัญหาสำหรับทุกรายการ',
  we_need_ganze_beschreibung:'กรุณาอธิบายสั้นๆ ว่าเกิดอะไรขึ้น',
  we_photo_budget_txt:'ใช้ไปแล้ว {kb} KB จาก {max} KB สำหรับรูปภาพ',we_photo_too_big:'รูปใหญ่เกินไป – รูปทั้งหมดในรายงานนี้: {kb} KB จาก {max} KB ที่อนุญาต กรุณาลบรูปหรือถ่ายใหม่',
+ cyg_title:'📦 แจ้งปัญหาสินค้า Kartoffel-Kuhn',cyg_info:'แจ้งปัญหาการจัดส่งจาก Kartoffel-Kuhn-Webshop เลือกคำสั่งซื้อและสินค้าที่มีปัญหาจากรายการ – ผู้จัดการพื้นที่จะตรวจสอบและส่งเข้า Cygnologic Hub',
+ cyg_no_orders:'ยังไม่มีคำสั่งซื้อสำหรับสาขาของคุณ กรุณาลองใหม่อีกครั้งหรือแจ้งผู้จัดการพื้นที่',cyg_lbl_auftrag:'เลือกคำสั่งซื้อ',cyg_auftrag_placeholder:'— เลือกคำสั่งซื้อ —',
+ cyg_lbl_artikel:'สินค้า',cyg_btn_add_artikel:'➕ เพิ่มสินค้า',cyg_lbl_menge:'จำนวนที่มีปัญหา',cyg_lbl_grund:'ปัญหาคืออะไร?',
+ cyg_grund_qualitaet:'คุณภาพบกพร่อง',cyg_grund_menge:'จำนวนผิด',cyg_grund_artikel:'สินค้าผิด',
+ cyg_lbl_foto_produkt:'รูปสินค้า',cyg_lbl_foto_etikett:'รูปป้าย/ฉลาก (ถ้ามี)',cyg_lbl_note:'หมายเหตุเพิ่มเติม',cyg_note_placeholder:'เช่น ฝาขวดเสีย เปิดไม่ได้',
+ cyg_btn_submit:'📤 ส่งการแจ้งปัญหา',cyg_need_auftrag:'กรุณาเลือกคำสั่งซื้อก่อน',cyg_need_artikel:'กรุณาเพิ่มสินค้าอย่างน้อย 1 รายการ',
+ cyg_need_menge:'กรุณากรอกจำนวนสำหรับสินค้าทุกรายการ',cyg_need_grund:'กรุณาเลือกเหตุผลสำหรับสินค้าทุกรายการ',cyg_need_foto:'กรุณาอัปโหลดรูปสินค้าอย่างน้อย 1 รูปสำหรับสินค้าทุกรายการ',
+ cyg_max_items:'สูงสุด 3 รายการต่อการแจ้ง – ปัญหาอื่นกรุณาแจ้งแยก',cyg_sent:'✓ ส่งการแจ้งปัญหาแล้ว – ผู้จัดการพื้นที่จะตรวจสอบ',cyg_fail:'ข้อผิดพลาด: ',
  nav_ug:'โอนย้ายสินค้า',ug_title:'🔄 โอนย้ายสินค้าระหว่างสาขา',
  nav_is:'ตรวจสอบ',is_title:'🔍 รูปถ่ายตรวจสอบ',is_info:'อัปโหลดรูปถ่ายสำหรับการตรวจสอบครั้งถัดไป (Mitti/SafetyCulture) ได้ที่นี่เลย - Gebietsleiter จะนำไปกรอกในระบบนั้นภายหลัง รูปที่ถ่ายวันเดียวกันจะถูกรวมเข้าด้วยกันอัตโนมัติ',
  is_status_open:'วันนี้เปิดอยู่: อัปโหลดแล้ว {n} รูป',is_status_none:'วันนี้ยังไม่มีการตรวจสอบ - รูปแรกจะเริ่มสร้างรอบใหม่ให้อัตโนมัติ',is_photo_ok:'✓ อัปโหลดรูปแล้ว',is_del_confirm:'ต้องการลบรูปนี้จริงหรือไม่?',is_fail:'ข้อผิดพลาด: ',
@@ -3371,6 +3427,14 @@ zh:{_name:'中文',
  we_need_items:'请至少添加一件商品。',we_need_artikel:'请为每件商品填写名称。',we_need_fehlerart:'请为每件商品选择问题类型。',
  we_need_ganze_beschreibung:'请简单描述发生了什么。',
  we_photo_budget_txt:'照片已使用 {kb} KB / {max} KB',we_photo_too_big:'照片过大 – 本次报告中的照片总大小：{kb} KB / 允许{max} KB。请删除一张照片或重新拍摄。',
+ cyg_title:'📦 Kartoffel-Kuhn 送货问题反馈',cyg_info:'反馈 Kartoffel-Kuhn 网店的送货问题。从列表中选择受影响的订单和商品 – 区域经理会审核后提交到 Cygnologic Hub。',
+ cyg_no_orders:'你的门店还没有加载任何订单。请稍后再试,或通知区域经理。',cyg_lbl_auftrag:'选择订单',cyg_auftrag_placeholder:'— 选择订单 —',
+ cyg_lbl_artikel:'商品',cyg_btn_add_artikel:'➕ 添加商品',cyg_lbl_menge:'问题数量',cyg_lbl_grund:'问题是什么?',
+ cyg_grund_qualitaet:'质量缺陷',cyg_grund_menge:'数量错误',cyg_grund_artikel:'商品错误',
+ cyg_lbl_foto_produkt:'商品照片',cyg_lbl_foto_etikett:'标签照片(如有)',cyg_lbl_note:'补充说明',cyg_note_placeholder:'例如:瓶盖损坏,无法按压',
+ cyg_btn_submit:'📤 提交反馈',cyg_need_auftrag:'请先选择订单。',cyg_need_artikel:'请至少添加一个商品。',
+ cyg_need_menge:'请为每个商品填写数量。',cyg_need_grund:'请为每个商品选择原因。',cyg_need_foto:'请为每个商品上传至少一张商品照片。',
+ cyg_max_items:'每次反馈最多3个商品 – 其他问题请单独反馈。',cyg_sent:'✓ 反馈已提交 – 区域经理会审核。',cyg_fail:'错误:',
  nav_ug:'调货',ug_title:'🔄 门店间调货',
  nav_is:'检查',is_title:'🔍 检查照片',is_info:'在这里直接上传下次检查（Mitti/SafetyCulture）用的照片 - 区域经理之后会录入到那边系统。同一天拍的照片会自动归为一组。',
  is_status_open:'今天进行中：已上传 {n} 张照片。',is_status_none:'今天还没有检查记录 - 第一张照片会自动开始一个新的记录。',is_photo_ok:'✓ 照片已上传',is_del_confirm:'确定要删除这张照片吗？',is_fail:'错误：',
@@ -3793,7 +3857,7 @@ function maNav(t){
   if(t==='sl'){slLoadPlan();}
   if(t==='im'){imOnShow();}
   if(t==='iv'){ivRender();}
-  if(t==='we'){weRenderItems();weUpdateBudget();}
+  if(t==='we'){weRenderItems();weUpdateBudget();cygOnShow();}
   if(t==='ug'){ugOnShow();}
   if(t==='is'){isRender();}
 }
@@ -4077,6 +4141,219 @@ function weQuickResetForm(){
   document.getElementById('we-quick-note').value='';
   weQuickRenderPreview();
   weQuickUpdateBudget();
+}
+
+/* ════════════════════════════════════════════════
+   CYGNOLOGIC-REKLAMATION (Kartoffel-Kuhn-Webshop, hub.cygnologic.io)
+   Mitarbeiter wählt Auftrag + Artikel aus dem Cache (cygnologic_orders) -
+   kein Raten, der Gebietsleiter prüft/übersetzt die Notiz und reicht die
+   Meldung dann selbst im Cygnologic Hub ein (siehe index.html).
+   ════════════════════════════════════════════════ */
+var cygOrders=[];
+var cygOrdersLoaded=false;
+var cygMarktNr=null;
+var cygItems=[];
+var cygItemSeq=0;
+var CYG_PHOTO_BUDGET=900000;
+var CYG_MAX_ITEMS=3;
+var CYG_GRUNDE=['Qualitätsmangel','Falsche Menge','Falscher Artikel'];
+var CYG_GRUND_KEYS={'Qualitätsmangel':'cyg_grund_qualitaet','Falsche Menge':'cyg_grund_menge','Falscher Artikel':'cyg_grund_artikel'};
+
+function cygMarktNrFromFiliale(filiale){
+  var m=/^(\d{6})/.exec(filiale||''); return m?m[1]:null;
+}
+function cygOnShow(){
+  var sess=maSession(); if(!sess) return;
+  cygMarktNr=cygMarktNrFromFiliale(sess.filiale);
+  if(!cygMarktNr || !fbReady || !fbDb){
+    document.getElementById('cyg-no-orders').style.display='block';
+    document.getElementById('cyg-form-wrap').style.display='none';
+    return;
+  }
+  if(cygOrdersLoaded){ cygRenderAuftragOptions(); return; }
+  fbDb.collection('cygnologic_orders').doc(cygMarktNr).get().then(function(doc){
+    cygOrdersLoaded=true;
+    cygOrders=(doc.exists && doc.data().orders)||[];
+    cygRenderAuftragOptions();
+  }).catch(function(){ cygOrdersLoaded=true; cygOrders=[]; cygRenderAuftragOptions(); });
+}
+function cygRenderAuftragOptions(){
+  var sel=document.getElementById('cyg-auftrag'); if(!sel) return;
+  var noOrders=document.getElementById('cyg-no-orders');
+  var wrap=document.getElementById('cyg-form-wrap');
+  if(!cygOrders.length){
+    noOrders.style.display='block'; wrap.style.display='none'; return;
+  }
+  noOrders.style.display='none'; wrap.style.display='block';
+  sel.innerHTML='<option value="">'+t('cyg_auftrag_placeholder')+'</option>'+
+    cygOrders.map(function(o){
+      return '<option value="'+o.auftragNr+'">#'+o.auftragNr+' · '+(o.datum||'')+' · '+(o.status||'')+'</option>';
+    }).join('');
+  sel.value='';
+  cygItems=[]; cygRenderItems(); cygUpdateBudget();
+}
+function cygCurrentOrder(){
+  var v=document.getElementById('cyg-auftrag').value;
+  return cygOrders.find(function(o){ return ''+o.auftragNr===''+v; });
+}
+function cygSelectAuftrag(){
+  cygItems=[];
+  cygRenderItems();
+  cygUpdateBudget();
+}
+function cygAddArtikel(){
+  var order=cygCurrentOrder();
+  if(!order){ toast(t('cyg_need_auftrag'),true); return; }
+  if(cygItems.length>=CYG_MAX_ITEMS){ toast(t('cyg_max_items'),true); return; }
+  var usedCodes=cygItems.map(function(it){ return it.artikelCode; });
+  var avail=(order.artikel||[]).filter(function(a){ return usedCodes.indexOf(a.code)<0; });
+  if(!avail.length){ toast(t('cyg_max_items'),true); return; }
+  cygItems.push({lid:'c'+(cygItemSeq++), artikelCode:avail[0].code, artikelName:avail[0].name, mengeBestellt:avail[0].mengeBestellt||null, menge:1, grund:CYG_GRUNDE[0], produktFoto:null, etikettFoto:null});
+  cygRenderItems();
+}
+function cygRemoveArtikel(lid){
+  cygItems=cygItems.filter(function(it){ return it.lid!==lid; });
+  cygRenderItems();
+  cygUpdateBudget();
+}
+function cygItemField(lid, field, value){
+  var it=cygItems.find(function(x){ return x.lid===lid; });
+  if(!it) return;
+  if(field==='artikelCode'){
+    var order=cygCurrentOrder();
+    var a=order && (order.artikel||[]).find(function(x){ return x.code===value; });
+    it.artikelCode=value; it.artikelName=a?a.name:''; it.mengeBestellt=a?a.mengeBestellt:null;
+    cygRenderItems();
+  } else {
+    it[field]=value;
+  }
+}
+function cygGrundOptions(sel){
+  return CYG_GRUNDE.map(function(g){ return '<option value="'+g+'"'+(g===sel?' selected':'')+'>'+t(CYG_GRUND_KEYS[g])+'</option>'; }).join('');
+}
+function cygArtikelOptions(it){
+  var order=cygCurrentOrder(); if(!order) return '';
+  var usedCodes=cygItems.filter(function(x){ return x.lid!==it.lid; }).map(function(x){ return x.artikelCode; });
+  return (order.artikel||[]).filter(function(a){ return usedCodes.indexOf(a.code)<0 || a.code===it.artikelCode; }).map(function(a){
+    return '<option value="'+a.code+'"'+(a.code===it.artikelCode?' selected':'')+'>'+a.name+' ('+a.code+')</option>';
+  }).join('');
+}
+function cygPhotoPick(lid, kind){
+  var inp=document.createElement('input');
+  inp.type='file'; inp.accept='image/*'; inp.capture='environment';
+  inp.onchange=function(ev){
+    var f=ev.target.files[0]; if(!f) return;
+    var r=new FileReader();
+    r.onload=function(e){
+      var im=new Image();
+      im.onload=function(){
+        var maxW=520, sc=Math.min(1, maxW/im.width);
+        var cv=document.createElement('canvas');
+        cv.width=Math.round(im.width*sc); cv.height=Math.round(im.height*sc);
+        cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);
+        var data=cv.toDataURL('image/jpeg',0.7);
+        if(data.length>380000) data=cv.toDataURL('image/jpeg',0.5);
+        var it=cygItems.find(function(x){ return x.lid===lid; }); if(!it) return;
+        var otherTotal=0;
+        cygItems.forEach(function(x){
+          if(x.produktFoto && !(x.lid===lid && kind==='produktFoto')) otherTotal+=x.produktFoto.length;
+          if(x.etikettFoto && !(x.lid===lid && kind==='etikettFoto')) otherTotal+=x.etikettFoto.length;
+        });
+        if(otherTotal+data.length>CYG_PHOTO_BUDGET){
+          toast(t('we_photo_too_big',{kb:Math.round((otherTotal+data.length)/1024),max:Math.round(CYG_PHOTO_BUDGET/1024)}),true);
+          return;
+        }
+        it[kind]=data;
+        cygRenderItems();
+        cygUpdateBudget();
+      };
+      im.src=e.target.result;
+    };
+    r.readAsDataURL(f);
+  };
+  inp.click();
+}
+function cygCheckPhotoBudget(){
+  var total=0;
+  cygItems.forEach(function(it){ if(it.produktFoto) total+=it.produktFoto.length; if(it.etikettFoto) total+=it.etikettFoto.length; });
+  return total;
+}
+function cygUpdateBudget(){
+  var total=cygCheckPhotoBudget();
+  var pct=Math.min(100, Math.round(total/CYG_PHOTO_BUDGET*100));
+  var bar=document.getElementById('cyg-budget-bar'); if(bar) bar.style.width=pct+'%';
+  var txt=document.getElementById('cyg-budget-txt');
+  if(txt) txt.textContent=t('we_photo_budget_txt',{kb:Math.round(total/1024),max:Math.round(CYG_PHOTO_BUDGET/1024)});
+}
+function cygRenderItems(){
+  var box=document.getElementById('cyg-items'); if(!box) return;
+  box.innerHTML=cygItems.map(function(it,idx){
+    return '<div class="card" style="background:var(--bg);margin-bottom:10px">'+
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">'+
+        '<strong style="font-size:12px;color:var(--mut)">#'+(idx+1)+'</strong>'+
+        '<button class="btn" style="width:auto;padding:6px 12px;font-size:12px" onclick="cygRemoveArtikel(\''+it.lid+'\')">'+t('btn_we_remove')+'</button>'+
+      '</div>'+
+      '<label>'+t('cyg_lbl_artikel')+'</label>'+
+      '<select onchange="cygItemField(\''+it.lid+'\',\'artikelCode\',this.value)">'+cygArtikelOptions(it)+'</select>'+
+      '<label>'+t('cyg_lbl_menge')+(it.mengeBestellt?(' (max '+it.mengeBestellt+')'):'')+'</label>'+
+      '<input type="number" min="1" step="1" '+(it.mengeBestellt?('max="'+it.mengeBestellt+'"'):'')+' value="'+(it.menge||1)+'" oninput="cygItemField(\''+it.lid+'\',\'menge\',this.value)">'+
+      '<label>'+t('cyg_lbl_grund')+'</label>'+
+      '<select onchange="cygItemField(\''+it.lid+'\',\'grund\',this.value)">'+cygGrundOptions(it.grund)+'</select>'+
+      '<label>'+t('cyg_lbl_foto_produkt')+'</label>'+
+      (it.produktFoto
+        ? '<img src="'+it.produktFoto+'" class="photo-prev" style="display:block;margin-bottom:8px"><button class="btn" style="width:auto;padding:6px 12px;font-size:12px" onclick="cygPhotoPick(\''+it.lid+'\',\'produktFoto\')">'+t('cyg_lbl_foto_produkt')+'</button>'
+        : '<div class="drop" onclick="cygPhotoPick(\''+it.lid+'\',\'produktFoto\')"><div class="drop-icon">📷</div><span>'+t('drop_txt')+'</span></div>')+
+      '<label style="margin-top:10px">'+t('cyg_lbl_foto_etikett')+'</label>'+
+      (it.etikettFoto
+        ? '<img src="'+it.etikettFoto+'" class="photo-prev" style="display:block;margin-bottom:8px"><button class="btn" style="width:auto;padding:6px 12px;font-size:12px" onclick="cygPhotoPick(\''+it.lid+'\',\'etikettFoto\')">'+t('cyg_lbl_foto_etikett')+'</button>'
+        : '<div class="drop" onclick="cygPhotoPick(\''+it.lid+'\',\'etikettFoto\')"><div class="drop-icon">📷</div><span>'+t('drop_txt')+'</span></div>')+
+    '</div>';
+  }).join('');
+}
+function cygValidate(){
+  var auftragNr=document.getElementById('cyg-auftrag').value;
+  if(!auftragNr){ toast(t('cyg_need_auftrag'),true); return false; }
+  if(!cygItems.length){ toast(t('cyg_need_artikel'),true); return false; }
+  for(var i=0;i<cygItems.length;i++){
+    var it=cygItems[i];
+    if(!it.artikelCode){ toast(t('cyg_need_artikel'),true); return false; }
+    if(!it.menge || parseFloat(it.menge)<=0){ toast(t('cyg_need_menge'),true); return false; }
+    if(!it.grund){ toast(t('cyg_need_grund'),true); return false; }
+    if(!it.produktFoto){ toast(t('cyg_need_foto'),true); return false; }
+  }
+  if(cygCheckPhotoBudget()>CYG_PHOTO_BUDGET){
+    toast(t('we_photo_too_big',{kb:Math.round(cygCheckPhotoBudget()/1024),max:Math.round(CYG_PHOTO_BUDGET/1024)}),true);
+    return false;
+  }
+  return true;
+}
+function cygSubmit(){
+  var sess=maSession(); if(!sess) return;
+  if(!cygValidate()) return;
+  if(!fbReady||!fbDb){ toast(t('cyg_fail')+'offline',true); return; }
+  var order=cygCurrentOrder();
+  var doc={
+    empId:''+sess.id, empName:sess.name, filiale:sess.filiale||'', region:sess.region||'',
+    marktNr:cygMarktNr, auftragNr:order?order.auftragNr:document.getElementById('cyg-auftrag').value,
+    auftragDatum:order?order.datum:null,
+    items:cygItems.map(function(it){
+      return {artikelCode:it.artikelCode, artikelName:it.artikelName||'', menge:parseFloat(it.menge), grund:it.grund, produktFoto:it.produktFoto||null, etikettFoto:it.etikettFoto||null};
+    }),
+    note:document.getElementById('cyg-note').value.trim(),
+    status:'offen',
+    createdAt:new Date().toISOString(), gemeldetAt:null
+  };
+  fbDb.collection('cygnologic_reports').add(doc).then(function(){
+    toast(t('cyg_sent'));
+    cygResetForm();
+  }).catch(function(e){ toast(t('cyg_fail')+e.message,true); });
+}
+function cygResetForm(){
+  document.getElementById('cyg-auftrag').value='';
+  document.getElementById('cyg-note').value='';
+  cygItems=[];
+  cygRenderItems();
+  cygUpdateBudget();
 }
 
 /* ════════════════════════════════════════════════

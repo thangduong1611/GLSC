@@ -408,6 +408,34 @@ service cloud.firestore {
       allow create, delete: if false;
     }
 
+    // Cygnologic Hub (Kartoffel Kuhn) Reklamation-Assistent — dieselbe
+    // Drei-Schichten-Architektur wie Wareneingang/schwan_matches oben,
+    // nur dass der Mitarbeiter hier Auftrag/Artikel schon selbst aus dem
+    // echten Katalog (cygnologic_orders) auswählt statt dass ein Admin sie
+    // später rät.
+    match /cygnologic_reports/{r} {
+      allow create: if isOwnEmp(request.resource.data.empId);
+      allow get: if isManagerForRegion(docRegion(resource.data));
+      allow list: if isManagerForRegion(resource.data.region);
+      allow update, delete: if isManagerForRegion(docRegion(resource.data));
+    }
+    // Täglicher Cache der echten Aufträge/Artikel pro Filiale
+    // (sync-cygnologic-orders.js) — nur lesen für jeden angemeldeten
+    // Nutzer (wie filialen_meta oben), damit Mitarbeiter in
+    // mitarbeiter.html daraus auswählen können; geschrieben wird nur
+    // per Admin-SDK.
+    match /cygnologic_orders/{marktNr} {
+      allow get, list: if isAuthed();
+      allow create, update, delete: if false;
+    }
+    match /cygnologic_matches/{id} {
+      allow get: if isManagerForRegion(docRegion(resource.data));
+      allow list: if isManagerForRegion(resource.data.region);
+      allow update: if isManagerForRegion(docRegion(resource.data))
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['confirmedSelection']);
+      allow create, delete: if false;
+    }
+
     // Audit-Log für den Manager-Schnellzugriff "Als Mitarbeiter ansehen"
     // (server.js: /internal/impersonate-employee) — nur vom Server per Admin-SDK
     // geschrieben, Manager können ihre eigene Region einsehen.
