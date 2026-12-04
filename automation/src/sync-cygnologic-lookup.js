@@ -63,6 +63,14 @@ async function main() {
         translatedNote,
         status: 'ready_for_review',
         checkedAt: now,
+        // Ein evtl. vorheriger Submit-Fehlversuch (sync-cygnologic-submit.js)
+        // darf nach einem erfolgreichen Neu-Laden nicht als stiller Karteileiche
+        // stehen bleiben — sonst zeigt der Assistent eine alte, längst
+        // überholte Fehlermeldung neben "Übersetzungen aktualisiert." an
+        // (live beobachtet: Markt 402205, submitError aus vorherigem Versuch
+        // blieb nach erneutem Laden sichtbar).
+        submitError: admin.firestore.FieldValue.delete(),
+        lookupError: admin.firestore.FieldValue.delete(),
       }, { merge: true });
       console.log('  ✓ Vorschau gespeichert.');
     } catch (err) {
