@@ -13,6 +13,10 @@
 // (Auftrag, Artikel, Menge, Grund stehen schon fest — der Mitarbeiter hat
 // sie beim Melden in mitarbeiter.html selbst aus dem echten Cygnologic-
 // Katalog gewählt, siehe cygnologic_orders; hier gibt es nichts zu raten).
+//
+// Seit 04.12.2026: Login per Masterzugang direkt im Cygnologic Hub (sieht
+// alle Filialen) statt Login im Kartoffel-Kuhn-Webshop der jeweiligen
+// Filiale + SSO — siehe cygnologic-client.js.
 require('dotenv').config();
 const path = require('path');
 const { chromium } = require('playwright');
@@ -35,17 +39,16 @@ async function main() {
     throw new Error(`cygnologic_matches/${reportId} ist unvollständig (marktNr/auftragNr/items fehlen).`);
   }
 
-  const creds = await cyg.loadAllCreds();
-  const cred = creds[match.marktNr];
-  if (!cred) throw new Error(`Keine Zugangsdaten für Markt ${match.marktNr}.`);
+  const masterCred = await cyg.loadMasterCreds();
 
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1400, height: 1200 } });
   try {
-    console.log('Login bei Kartoffel-Kuhn-Webshop (', match.marktNr, cred.markt, ') …');
-    await cyg.login(page, cred);
-    const hub = await cyg.openCygnologicHub(page);
-    await cyg.startNewReklamation(hub);
+    console.log('Login im Cygnologic Hub (Masterzugang) …');
+    await cyg.loginMaster(page, masterCred);
+    const hub = page;
+    console.log('Filiale wählen (', match.marktNr, ') …');
+    await cyg.openAuftragWahlForMarktNr(hub, match.marktNr);
 
     console.log('Auftrag wählen (#' + match.auftragNr + ') …');
     await cyg.selectAuftrag(hub, match.auftragNr);

@@ -35,6 +35,96 @@
 // bei Schwan schon mehrfach nötig.
 
 const BASE_URL = 'https://sushi.schwan-regiofruit.de/';
+const HUB_URL = 'https://hub.cygnologic.io';
+
+// ── Masterzugang (Auftrag t.duong 04.12.2026) ─────────────────────────────
+// Ein einzelner Login direkt im Cygnologic Hub (hub.cygnologic.io), der ALLE
+// 31 Filialen sieht — ersetzt die bisherigen 31 Einzel-Logins über den
+// Kartoffel-Kuhn-Webshop + SSO-Popup. Live bestätigt (04.12.2026, rein
+// lesend): "Neue Reklamation" (/complaints/new) zeigt als Schritt 0 eine
+// Liste ALLER Filialen (Kostenstelle + Name + eine interne "kKunde"-Zahl);
+// ein Klick landet auf genau demselben "Auftrag wählen"-Schritt
+// (/complaints/new/step-1?kKunde=<id>), den readAuftragCandidates() usw.
+// unten schon für den alten SSO-Flow kennen — ab dort ist der komplette
+// restliche Wizard UNVERÄNDERT, nur der Einstieg ist neu. Die alten
+// Funktionen (login/openCygnologicHub/startNewReklamation) bleiben
+// unangetastet als Fallback bestehen, falls der Masterzugang je wegfällt.
+async function loadMasterCreds() {
+  const fs = require('fs');
+  const path = require('path');
+  const localPath = path.join(__dirname, '..', 'secrets', 'cygnologic-master.json');
+  if (fs.existsSync(localPath)) return JSON.parse(fs.readFileSync(localPath, 'utf8'));
+  const { getSecret } = require('./secrets-client');
+  const raw = await getSecret('CYGNOLOGIC_MASTER_CREDS');
+  if (!raw) throw new Error('Keine Cygnologic-Masterzugangsdaten gefunden (weder lokale Datei noch Secret Manager "CYGNOLOGIC_MASTER_CREDS").');
+  return JSON.parse(raw);
+}
+
+async function loginMaster(page, cred) {
+  await page.goto(HUB_URL + '/login', { waitUntil: 'networkidle' });
+  await page.fill('input[type="email"]', cred.login);
+  await page.fill('input[type="password"]', cred.password);
+  await page.locator('button[type="submit"]').first().click();
+  await page.waitForLoadState('networkidle').catch(() => {});
+  await page.waitForTimeout(1500);
+  // page.url() bleibt nach erfolgreichem Login unzuverlässig (SPA-Routing,
+  // live beobachtet: enthielt noch kurz "/login" obwohl das Dashboard schon
+  // gerendert war) — stattdessen prüfen, ob das Login-Formular (Passwortfeld)
+  // noch da ist. Ist es weg, war der Login erfolgreich.
+  if (await page.locator('input[type="password"]').count()) {
+    const errText = await page.locator('body').innerText().catch(() => '');
+    throw new Error('Login im Cygnologic Hub (Masterzugang) fehlgeschlagen: ' + errText.slice(0, 200));
+  }
+  return page;
+}
+
+// Liest Schritt 0 ("Für welche Filiale soll die Reklamation angelegt
+// werden?") und liefert {marktNr: kKunde} für ALLE Filialen — einmal pro
+// Skript-Lauf aufrufen, nicht pro Filiale (spart 30 weitere Seitenaufrufe).
+async function getFilialeKundenMap(hub) {
+  await hub.goto(HUB_URL + '/complaints/new', { waitUntil: 'networkidle' });
+  await hub.waitForTimeout(1000);
+  const map = await hub.evaluate(() => {
+    const out = {};
+    document.querySelectorAll('button').forEach((btn) => {
+      // querySelectorAll liefert Dokumentreihenfolge (Vorfahre vor Kind) —
+      // nicht einfach spans[0] nehmen (das ist der umschließende Wrapper-
+      // Span mit dem GESAMTEN Kartentext), sondern gezielt den Span suchen,
+      // dessen GETRIMMTER Text exakt 6 Ziffern ist (die Kostenstelle).
+      let marktNr = null;
+      btn.querySelectorAll('span').forEach((sp) => {
+        if (marktNr) return;
+        const t = (sp.textContent || '').trim();
+        if (/^\d{6}$/.test(t)) marktNr = t;
+      });
+      if (!marktNr) return;
+      // kKunde ist die LETZTE Zahl im Kartentext (davor können weitere
+      // Zahlen aus der Adresse stehen, z.B. Hausnummern).
+      const nums = (btn.textContent || '').match(/\d+/g) || [];
+      const kKunde = nums[nums.length - 1];
+      if (kKunde && kKunde !== marktNr) out[marktNr] = kKunde;
+    });
+    return out;
+  });
+  if (!Object.keys(map).length) throw new Error('Filialen-Liste in Schritt 0 (/complaints/new) nicht gefunden — hat sich das Layout geändert?');
+  return map;
+}
+
+// Springt direkt zu Schritt 1 (Auftrag wählen) für eine Filiale — per
+// bekannter kKunde (aus getFilialeKundenMap) ohne Umweg über Schritt 0, oder
+// per marktNr (scrapt Schritt 0 einmalig als Fallback, falls kKunde fehlt —
+// z.B. neue Filiale, die beim letzten Map-Aufruf noch nicht in der Map war).
+async function openAuftragWahlForMarktNr(hub, marktNr, kundenMap) {
+  let kKunde = kundenMap && kundenMap[marktNr];
+  if (!kKunde) {
+    const freshMap = await getFilialeKundenMap(hub);
+    kKunde = freshMap[marktNr];
+    if (kundenMap) Object.assign(kundenMap, freshMap);
+  }
+  if (!kKunde) throw new Error('Keine kKunde-ID für Markt ' + marktNr + ' gefunden (Filiale nicht in /complaints/new Schritt 0 gelistet?).');
+  await hub.goto(HUB_URL + '/complaints/new/step-1?kKunde=' + kKunde, { waitUntil: 'networkidle' });
+  await hub.waitForTimeout(1500);
+}
 
 // Lädt die 31 Zugangsdaten {marktNr: {markt, login, password}}. Lokal aus
 // der gitignoreten automation/secrets/kartoffel-kuhn-webshop.json (wie bei
@@ -293,6 +383,7 @@ async function submitReklamation(hub) {
 module.exports = {
   loadAllCreds,
   login, openCygnologicHub, startNewReklamation,
+  loadMasterCreds, loginMaster, getFilialeKundenMap, openAuftragWahlForMarktNr,
   readAuftragCandidates, selectAuftrag, goBackToAuftragWahl,
   readArtikelCandidates, selectArtikel, setMenge, selectGrund,
   goToFotos, uploadFotosForCurrentArticleAndContinue, currentFotoStepArtikel,
