@@ -75,6 +75,12 @@ async function loginMaster(page, cred) {
     const errText = await page.locator('body').innerText().catch(() => '');
     throw new Error('Login im Cygnologic Hub (Masterzugang) fehlgeschlagen: ' + errText.slice(0, 200));
   }
+  // Nach dem Login stößt die App selbst noch eine eigene Weiterleitung aufs
+  // Dashboard an ("/") — ohne diese abzuwarten, unterbricht ein direkt
+  // anschließendes page.goto(...) diese laufende Navigation (live
+  // beobachtet: "Navigation ... is interrupted by another navigation").
+  await page.waitForLoadState('networkidle').catch(() => {});
+  await page.waitForTimeout(1000);
   return page;
 }
 
@@ -110,20 +116,42 @@ async function getFilialeKundenMap(hub) {
   return map;
 }
 
-// Springt direkt zu Schritt 1 (Auftrag wählen) für eine Filiale — per
-// bekannter kKunde (aus getFilialeKundenMap) ohne Umweg über Schritt 0, oder
-// per marktNr (scrapt Schritt 0 einmalig als Fallback, falls kKunde fehlt —
-// z.B. neue Filiale, die beim letzten Map-Aufruf noch nicht in der Map war).
-async function openAuftragWahlForMarktNr(hub, marktNr, kundenMap) {
-  let kKunde = kundenMap && kundenMap[marktNr];
-  if (!kKunde) {
-    const freshMap = await getFilialeKundenMap(hub);
-    kKunde = freshMap[marktNr];
-    if (kundenMap) Object.assign(kundenMap, freshMap);
-  }
-  if (!kKunde) throw new Error('Keine kKunde-ID für Markt ' + marktNr + ' gefunden (Filiale nicht in /complaints/new Schritt 0 gelistet?).');
-  await hub.goto(HUB_URL + '/complaints/new/step-1?kKunde=' + kKunde, { waitUntil: 'networkidle' });
-  await hub.waitForTimeout(1500);
+// Öffnet Schritt 1 (Auftrag wählen) für eine Filiale — MUSS über Schritt 0
+// geklickt werden (live bestätigt, 04.12.2026): ein direkter URL-Sprung zu
+// step-1?kKunde=X zeigt zwar beim ersten Laden die richtige Auftragsliste,
+// aber die App merkt sich die gewählte Filiale dann NICHT intern — klickt
+// man von Schritt 2 (Artikel) aus "Zurück", springt die App auf Schritt 0
+// ("Filiale wählen") statt zurück zu Schritt 1 derselben Filiale. Über
+// Schritt 0 geklickt (wie ein echter Nutzer) bleibt "Zurück" dagegen
+// durchgehend korrekt innerhalb der gewählten Filiale.
+async function startNewReklamationForMarktNr(hub, marktNr) {
+  await hub.goto(HUB_URL + '/complaints/new', { waitUntil: 'networkidle' });
+  // Dieselbe Verzögerung wie bei Schritt 1 (siehe unten) tritt auch hier auf:
+  // die Filialenliste wird per eigenem API-Call nachgeladen, networkidle
+  // reicht dafür nicht. Auf das Suchfeld warten, das erst erscheint, wenn
+  // Schritt 0 wirklich fertig gerendert ist (live beobachtet an Filiale
+  // 402257: ohne diese Wartezeit fand die anschließende Kartensuche die
+  // Filiale manchmal nicht, obwohl sie ganz normal gelistet ist).
+  await hub.locator('input[type="search"]').first().waitFor({ state: 'visible', timeout: 20000 }).catch(() => {});
+  await hub.waitForTimeout(800);
+  const card = hub.locator('button').filter({ has: hub.locator('span', { hasText: new RegExp('^' + marktNr + '$') }) }).first();
+  if (!(await card.count())) throw new Error('Filiale ' + marktNr + ' nicht in /complaints/new Schritt 0 gefunden — hat sich das Layout geändert oder ist die Kostenstelle nicht mehr gelistet?');
+  await card.click();
+  // Schritt 1 (Auftragsliste) wird per SPA-Routenwechsel nachgeladen (eigener
+  // API-Call, der live beobachtet ERST NACH dem Klick-Handler startet) — ein
+  // fixer Timeout war bei Filialen mit größeren/mehr Aufträgen (z.B. 402205,
+  // ein Auftrag mit 29 Artikeln) zu knapp, und networkidle schlug sogar noch
+  // schlechter zu früh an (zum Prüfzeitpunkt lief noch gar kein Request,
+  // "idle" also trivial erfüllt) — live bestätigt: der Auftragsliste-Inhalt
+  // erschien dort erst ~1s NACHDEM networkidle schon zurückgekehrt war.
+  // Stattdessen auf den echten Untertitel von Schritt 1 warten (live
+  // bestätigt eindeutig + sichtbar, anders als "Auftrag wählen" selbst, das
+  // mehrfach im DOM vorkommt — u.a. als VERSTECKTES Breadcrumb-Label, auf das
+  // ein Locator sonst anspringt und nie sichtbar wird) — erscheint in
+  // Schritt 1 immer, auch bei 0 Aufträgen. Großzügiges Timeout, da die
+  // Ladezeit je Filiale variiert.
+  await hub.locator('text=Wählen Sie den betroffenen Auftrag').first().waitFor({ state: 'visible', timeout: 20000 });
+  await hub.waitForTimeout(500);
 }
 
 // Lädt die 31 Zugangsdaten {marktNr: {markt, login, password}}. Lokal aus
@@ -383,7 +411,7 @@ async function submitReklamation(hub) {
 module.exports = {
   loadAllCreds,
   login, openCygnologicHub, startNewReklamation,
-  loadMasterCreds, loginMaster, getFilialeKundenMap, openAuftragWahlForMarktNr,
+  loadMasterCreds, loginMaster, getFilialeKundenMap, startNewReklamationForMarktNr,
   readAuftragCandidates, selectAuftrag, goBackToAuftragWahl,
   readArtikelCandidates, selectArtikel, setMenge, selectGrund,
   goToFotos, uploadFotosForCurrentArticleAndContinue, currentFotoStepArtikel,

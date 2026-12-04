@@ -48,7 +48,7 @@ async function main() {
     await cyg.loginMaster(page, masterCred);
     const hub = page;
     console.log('Filiale wählen (', match.marktNr, ') …');
-    await cyg.openAuftragWahlForMarktNr(hub, match.marktNr);
+    await cyg.startNewReklamationForMarktNr(hub, match.marktNr);
 
     console.log('Auftrag wählen (#' + match.auftragNr + ') …');
     await cyg.selectAuftrag(hub, match.auftragNr);

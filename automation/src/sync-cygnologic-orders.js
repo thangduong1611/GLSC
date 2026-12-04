@@ -31,22 +31,41 @@ const { resolveRegion } = require('./branches');
 
 const ORDERS_PER_STORE = parseInt(process.env.CYGNOLOGIC_ORDERS_PER_STORE || '8', 10);
 
-async function syncOneStore(db, hub, marktNr, markt, kundenMap) {
+async function syncOneStore(db, hub, marktNr, markt) {
   console.log(`\n→ ${marktNr} (${markt || '?'}) …`);
   try {
-    await cyg.openAuftragWahlForMarktNr(hub, marktNr, kundenMap);
+    await cyg.startNewReklamationForMarktNr(hub, marktNr);
     const auftraege = await cyg.readAuftragCandidates(hub);
     console.log(`  ${auftraege.length} Auftrag(e) gefunden, lese Artikel für die ersten ${Math.min(ORDERS_PER_STORE, auftraege.length)} …`);
 
     const orders = [];
-    for (const a of auftraege.slice(0, ORDERS_PER_STORE)) {
+    const slice = auftraege.slice(0, ORDERS_PER_STORE);
+    for (let i = 0; i < slice.length; i++) {
+      const a = slice[i];
       try {
         await cyg.selectAuftrag(hub, a.auftragNr);
         const artikel = await cyg.readArtikelCandidates(hub);
         orders.push({ auftragNr: a.auftragNr, datum: a.datum, status: a.status, artikel });
-        await cyg.goBackToAuftragWahl(hub);
       } catch (err) {
         console.warn(`    – Auftrag ${a.auftragNr}: ${err.message}`);
+      }
+      if (i === slice.length - 1) break; // letzter Auftrag — kein erneutes Anwählen mehr nötig
+      // "Zurück" führt bei Masterzugang-Konto von Artikel-Wahl (Schritt 2)
+      // live bestätigt IMMER zu Schritt 0 ("Filiale wählen") statt zu
+      // Schritt 1 ("Auftrag wählen") derselben Filiale — anders als beim
+      // alten Einzelkonto-Flow (dort gibt es gar kein Schritt 0, daher
+      // bleibt goBackToAuftragWahl() dort unverändert gültig). Deshalb hier
+      // für jeden weiteren Auftrag die Filiale neu anwählen statt "Zurück"
+      // zu nutzen — AUCH nach einem Fehler (live beobachtet an Filiale
+      // 402205: wenn selectAuftrag() wegen eines Lade-Timings fehlschlägt,
+      // bleibt die Seite sonst im selben halb-geladenen Zustand stehen und
+      // JEDER weitere Auftrag derselben Filiale schlägt dann ebenfalls fehl,
+      // statt dass sich nur der eine betroffene Auftrag meldet).
+      try {
+        await cyg.startNewReklamationForMarktNr(hub, marktNr);
+      } catch (navErr) {
+        console.warn(`    – Filiale ${marktNr} neu anwählen fehlgeschlagen: ${navErr.message}`);
+        break;
       }
     }
 
@@ -84,9 +103,8 @@ async function main() {
   try {
     const page = await browser.newPage();
     await cyg.loginMaster(page, masterCred);
-    const kundenMap = await cyg.getFilialeKundenMap(page);
     for (const marktNr of marktNrs) {
-      await syncOneStore(db, page, marktNr, nameByMarktNr[marktNr], kundenMap);
+      await syncOneStore(db, page, marktNr, nameByMarktNr[marktNr]);
     }
   } finally {
     await browser.close();
