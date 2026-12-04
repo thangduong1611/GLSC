@@ -3712,8 +3712,18 @@ var maLoginBusy=false;
 var maLoginSetup=false;
 function maLoginEnterSetup(){
   maLoginSetup=true;
-  document.getElementById('login-pin2-wrap').style.display='block';
+  var wrap=document.getElementById('login-pin2-wrap');
+  wrap.style.display='block';
   document.getElementById('login-pin-hint').style.display='none';
+  // Auftrag t.duong 04.12.2026: auf dem Handy ist diese neu eingeblendete
+  // Zeile oft außerhalb des sichtbaren Bereichs (Tastatur offen, Seite nicht
+  // automatisch gescrollt) — Mitarbeiter sahen scheinbar "nichts passiert"
+  // und blieben beim Login hängen (mehrfache "not_found"/stille Versuche in
+  // den Server-Logs bestätigt). Toast ist fixed-position und bleibt auch bei
+  // offener Tastatur sichtbar, scrollIntoView bringt zusätzlich das Feld
+  // selbst in den sichtbaren Bereich.
+  toast(t('pin_setup_prompt'));
+  wrap.scrollIntoView({behavior:'smooth', block:'center'});
   var p2=document.getElementById('login-pin2'); p2.value=''; p2.focus();
 }
 function maLoginLeaveSetup(){
