@@ -4258,7 +4258,10 @@ function cygArtikelOptions(it){
 }
 function cygPhotoPick(lid, kind){
   var inp=document.createElement('input');
-  inp.type='file'; inp.accept='image/*'; inp.capture='environment';
+  // Kein capture='environment' (Auftrag t.duong 04.12.2026): bei Reklamation
+  // soll auch ein schon vorhandenes Foto (z.B. aus dem Lieferschein-Ordner)
+  // hochgeladen werden können, nicht nur direkt mit der Kamera aufgenommen.
+  inp.type='file'; inp.accept='image/*';
   inp.onchange=function(ev){
     var f=ev.target.files[0]; if(!f) return;
     var r=new FileReader();
