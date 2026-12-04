@@ -4340,7 +4340,7 @@ function cygValidate(){
     if(!it.artikelCode){ toast(t('cyg_need_artikel'),true); return false; }
     if(!it.menge || parseFloat(it.menge)<=0){ toast(t('cyg_need_menge'),true); return false; }
     if(!it.grund){ toast(t('cyg_need_grund'),true); return false; }
-    if(!it.produktFoto){ toast(t('cyg_need_foto'),true); return false; }
+    if(!it.produktFoto || !it.etikettFoto){ toast(t('cyg_need_foto'),true); return false; }
   }
   if(cygCheckPhotoBudget()>CYG_PHOTO_BUDGET){
     toast(t('we_photo_too_big',{kb:Math.round(cygCheckPhotoBudget()/1024),max:Math.round(CYG_PHOTO_BUDGET/1024)}),true);
