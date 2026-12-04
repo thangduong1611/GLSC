@@ -7689,7 +7689,7 @@ function blRevertReject(id){
 // Kontogrenzen/externe Systeme hinweg schreiben).
 var REKLAMATIONSGRUND_OPTIONS=['Frischeproblem','Fehlmenge','Falschartikel','Falscher Lieferort','Ware nicht zugestellt'];
 var FEHLERART_TO_GRUND={fehlmenge:'Fehlmenge', nicht_frisch:'Frischeproblem', falscher_artikel:'Falschartikel'};
-var schwanUnsub=null, schwanMatches=[];
+var schwanUnsub=null, schwanMatches=[], schwanSubmitting={};
 function schwanBindRegion(){
   var card=document.getElementById('schwan-card');
   if(card) card.style.display=(activeRegion && REGION_SYNC_URL[activeRegion])?'block':'none';
@@ -7752,6 +7752,12 @@ function schwanRender(){
 }
 function schwanRenderCard(m){
   var d=m.d, id=m.docId;
+  if(schwanSubmitting[id]){
+    return '<div style="padding:12px;border:1px solid #E8E4E0;border-radius:6px;margin-bottom:10px">'
+      +'<div style="margin-bottom:6px"><strong>'+(d.empName||'?')+'</strong> · '+(d.filiale||'')+'</div>'
+      +'<div style="font-size:12px;font-weight:600;color:#6B6860">⏳ Wird gespeichert und eingereicht… (kann eine Minute dauern)</div>'
+      +'</div>';
+  }
   var auftraege=d.auftragCandidates||[];
   var artikelOpts=d.artikelOptions||[];
   var empf=d.empfohlenerAuftrag;
@@ -7826,7 +7832,15 @@ function schwanSubmit(id){
 
   if(!confirm('Reklamation für "'+(m.d.filiale||'?')+'" jetzt wirklich bei Schwan erstellen?\n\nAuftrag: '+auftragNr+'\nArtikel: '+items.length+'\nGrund: '+grund)) return;
 
-  stat.textContent='⏳ Wird gespeichert und eingereicht… (kann eine Minute dauern)'; stat.style.color='#6B6860';
+  // Ab hier NICHT mehr auf das vorher geholte "stat"-Element schreiben: das
+  // gleich folgende confirmedSelection-Update löst sofort den Live-Listener
+  // aus, der die GESAMTE Kartenliste neu rendert (siehe cygManagerSubmit für
+  // den identischen, dort zuerst gefundenen Fehler) — das alte Element wäre
+  // dann aus dem DOM entfernt und spätere stat.textContent-Schreibzugriffe
+  // blieben unsichtbar. Stattdessen schwanSubmitting+schwanRender() (zeigt
+  // einen festen Zwischenzustand über den ganzen Vorgang) plus toast() für
+  // das Endergebnis.
+  schwanSubmitting[id]=true; schwanRender();
   var confirmedSelection={
     auftragNr: auftragNr,
     items: items.map(function(it){ return {artikelCode:it.artikelCode, anzahl:it.anzahl, notiz:it.notiz}; }),
@@ -7844,10 +7858,13 @@ function schwanSubmit(id){
     });
   }).then(function(r){ return r.json().then(function(d){ return {ok:r.ok, d:d}; }); })
     .then(function(res){
-      if(!res.ok){ stat.textContent='⚠️ Fehler: '+(res.d.error||'unbekannt'); stat.style.color='#C0392B'; return; }
-      stat.textContent='✓ Reklamation erstellt!'; stat.style.color='#1E8449';
+      delete schwanSubmitting[id]; schwanRender();
+      if(!res.ok){ toast('⚠️ Fehler: '+(res.d.error||'unbekannt'), true); return; }
       toast('✓ Bei Schwan eingereicht');
-    }).catch(function(e){ stat.textContent='⚠️ Fehler: '+e.message; stat.style.color='#C0392B'; });
+    }).catch(function(e){
+      delete schwanSubmitting[id]; schwanRender();
+      toast('⚠️ Fehler: '+e.message, true);
+    });
 }
 
 // ════════ CYGNOLOGIC-REKLAMATION ASSISTENT (sync-cygnologic-lookup.js/-submit.js) ════════
@@ -7856,7 +7873,7 @@ function schwanSubmit(id){
 // (cygnologic_orders) — hier gibt es nichts zu erraten, nur die übersetzte
 // Notiz zu prüfen/anzupassen und PRO Meldung einzeln freizugeben, bevor
 // irgendetwas im Cygnologic Hub wirklich erstellt wird.
-var cygUnsub=null, cygMatches=[];
+var cygUnsub=null, cygMatches=[], cygSubmitting={};
 function cygBindRegion(){
   var card=document.getElementById('cyg-card');
   if(card) card.style.display=(activeRegion && REGION_SYNC_URL[activeRegion])?'block':'none';
@@ -7897,6 +7914,12 @@ function cygRender(){
 }
 function cygRenderCard(m){
   var d=m.d, id=m.docId;
+  if(cygSubmitting[id]){
+    return '<div style="padding:12px;border:1px solid #E8E4E0;border-radius:6px;margin-bottom:10px">'
+      +'<div style="margin-bottom:6px"><strong>'+(d.empName||'?')+'</strong> · '+(d.filiale||'')+'</div>'
+      +'<div style="font-size:12px;font-weight:600;color:#6B6860">⏳ Wird gespeichert und eingereicht… (kann eine Minute dauern)</div>'
+      +'</div>';
+  }
   var items=d.items||[];
   var itemsHtml=items.map(function(it){
     return '<div style="padding:8px;background:var(--bg);border-radius:6px;margin-bottom:6px;font-size:13px">'
@@ -7913,15 +7936,21 @@ function cygRenderCard(m){
     +'<div class="btn-row" style="margin-top:8px">'
     +'<button class="btn btn-grn" onclick="cygManagerSubmit(\''+id+'\')" style="flex:1;justify-content:center">✅ In Cygnologic Hub einreichen</button>'
     +'</div>'
-    +'<div id="cyg-substat-'+id+'" style="font-size:12px;margin-top:6px;font-weight:600"></div>'
     +'</div>';
 }
 function cygManagerSubmit(id){
   var m=cygMatches.find(function(x){return x.docId===id;}); if(!m) return;
-  var stat=document.getElementById('cyg-substat-'+id);
   var finalNote=(document.getElementById('cyg-note-'+id)||{}).value||'';
   if(!confirm('Reklamation für "'+(m.d.filiale||'?')+'" jetzt wirklich im Cygnologic Hub erstellen?\n\nAuftrag: #'+(m.d.auftragNr||'?')+'\nArtikel: '+((m.d.items||[]).length))) return;
-  stat.textContent='⏳ Wird gespeichert und eingereicht… (kann eine Minute dauern)'; stat.style.color='#6B6860';
+  // Das Schreiben von confirmedSelection löst sofort den Live-Listener
+  // (cygBindRegion) aus, der die GESAMTE Kartenliste neu rendert — ein
+  // vorher per getElementById geholtes Status-Element wäre danach aus dem
+  // DOM entfernt, spätere Updates darauf (Erfolg/Fehler) blieben unsichtbar
+  // (live beobachtet: nach dem Klick war weder ein Erfolg noch ein Fehler zu
+  // sehen). Deshalb der Status jetzt über cygSubmitting+cygRender() (siehe
+  // cygRenderCard), das bleibt über den gesamten Vorgang hinweg sichtbar,
+  // plus toast() für das Endergebnis (nicht an die Karte gebunden).
+  cygSubmitting[id]=true; cygRender();
   m.ref.update({confirmedSelection:{finalNote:finalNote}}).then(function(){
     var syncUrl=REGION_SYNC_URL[activeRegion];
     return firebase.auth().currentUser.getIdToken().then(function(idToken){
@@ -7932,10 +7961,13 @@ function cygManagerSubmit(id){
     });
   }).then(function(r){ return r.json().then(function(d){ return {ok:r.ok, d:d}; }); })
     .then(function(res){
-      if(!res.ok){ stat.textContent='⚠️ Fehler: '+(res.d.error||'unbekannt'); stat.style.color='#C0392B'; return; }
-      stat.textContent='✓ Reklamation erstellt!'; stat.style.color='#1E8449';
+      delete cygSubmitting[id]; cygRender();
+      if(!res.ok){ toast('⚠️ Fehler: '+(res.d.error||'unbekannt'), true); return; }
       toast('✓ Bei Cygnologic Hub eingereicht');
-    }).catch(function(e){ stat.textContent='⚠️ Fehler: '+e.message; stat.style.color='#C0392B'; });
+    }).catch(function(e){
+      delete cygSubmitting[id]; cygRender();
+      toast('⚠️ Fehler: '+e.message, true);
+    });
 }
 
 // ════════ WARENEINGANG-REKLAMATIONEN (Live aus Mitarbeiter-App) ════════
