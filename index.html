@@ -7928,10 +7928,21 @@ function cygRenderCard(m){
       +(it.produktFoto?' · 📷 Produkt':'')+(it.etikettFoto?' · 📷 Etikett':'')
       +'</div>';
   }).join('');
+  // Übersetzung schlägt (z.B. fehlender/ungültiger API-Key, API-Fehler) still
+  // auf das Original zurück, ohne das selbst zu kennzeichnen (sync-cygnologic-
+  // lookup.js) — live beobachtet: eine Notiz blieb dadurch unbemerkt auf
+  // Vietnamesisch und wurde so echt im Cygnologic Hub eingereicht (04.12.2026,
+  // #REK-1E5D). Hier daher selbst erkennen (übersetzte Notiz === Original) und
+  // den Manager davor warnen, bevor er einreicht.
+  var notUebersetzt = d.originalNote && d.translatedNote && d.translatedNote.trim()===d.originalNote.trim();
+  var translateWarning = notUebersetzt
+    ? '<div style="font-size:12px;font-weight:600;color:#8A5A00;background:#FFF7E6;border:1px solid #F0C070;border-radius:6px;padding:6px 8px;margin-bottom:8px">⚠️ Automatische Übersetzung nicht verfügbar — Notiz unten ist noch das Original, bitte vor dem Einreichen manuell ins Deutsche übersetzen/anpassen.</div>'
+    : '';
   return '<div style="padding:12px;border:1px solid #E8E4E0;border-radius:6px;margin-bottom:10px">'
     +'<div style="margin-bottom:6px"><strong>'+(d.empName||'?')+'</strong> · '+(d.filiale||'')+'<br>'
     +'<span style="font-size:12px;color:var(--mut)">Auftrag #'+(d.auftragNr||'?')+(d.auftragDatum?' · '+fmtDate(d.auftragDatum):'')+'</span></div>'
     +itemsHtml
+    +translateWarning
     +'<label style="font-size:11px">Notiz (wird so im Cygnologic Hub eingetragen)</label><textarea id="cyg-note-'+id+'" rows="2">'+uglXmlEscape(d.translatedNote||d.originalNote||'')+'</textarea>'
     +'<div class="btn-row" style="margin-top:8px">'
     +'<button class="btn btn-grn" onclick="cygManagerSubmit(\''+id+'\')" style="flex:1;justify-content:center">✅ In Cygnologic Hub einreichen</button>'

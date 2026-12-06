@@ -10,9 +10,14 @@
 // gar keine gültige Antwort, wird die Meldung komplett übersprungen (kein
 // Vorschlag, kein Rätselraten) — der Admin behandelt sie wie bisher von Hand.
 require('dotenv').config();
+const { callGemini, extractText } = require('./gemini-client');
 
-const API_KEY = process.env.ANTHROPIC_API_KEY;
-const MODEL = process.env.ANTHROPIC_VISION_MODEL || 'claude-haiku-4-5-20251001';
+// Seit 06.12.2026 (Auftrag t.duong): Gemini API statt Anthropic API — siehe
+// sync-cygnologic-lookup.js für die Begründung (kostenlose Nutzung bei dieser
+// geringen Häufigkeit). Fachlich identisch, nur Foto-Encoding/Response-Form
+// an Gemini angepasst (inline_data/candidates statt image-source/content).
+const API_KEY = process.env.GEMINI_API_KEY;
+const MODEL = process.env.GEMINI_VISION_MODEL || 'gemini-3.8-flash';
 
 const PROMPT = `Dies ist ein Foto, das ein Mitarbeiter bei einer Wareneingang-Reklamation hochgeladen hat.
 
@@ -25,33 +30,20 @@ Antworte AUSSCHLIESSLICH mit einem JSON-Objekt, keine Erklärung, kein Markdown:
 Bei Unsicherheit: istSchwanLieferschein: false.`;
 
 async function extractLieferschein(dataUrl) {
-  if (!API_KEY) throw new Error('ANTHROPIC_API_KEY fehlt in .env');
+  if (!API_KEY) throw new Error('GEMINI_API_KEY fehlt in .env');
   const m = /^data:(image\/\w+);base64,(.+)$/.exec(dataUrl || '');
   if (!m) return { istSchwanLieferschein: false };
   const [, mediaType, base64] = m;
 
-  const res = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: {
-      'x-api-key': API_KEY,
-      'anthropic-version': '2023-06-01',
-      'content-type': 'application/json',
-    },
-    body: JSON.stringify({
-      model: MODEL,
-      max_tokens: 400,
-      messages: [{
-        role: 'user',
-        content: [
-          { type: 'image', source: { type: 'base64', media_type: mediaType, data: base64 } },
-          { type: 'text', text: PROMPT },
-        ],
-      }],
-    }),
+  const data = await callGemini(MODEL, API_KEY, {
+    contents: [{
+      parts: [
+        { inline_data: { mime_type: mediaType, data: base64 } },
+        { text: PROMPT },
+      ],
+    }],
   });
-  if (!res.ok) throw new Error(`Claude API Fehler ${res.status}: ${await res.text()}`);
-  const data = await res.json();
-  const text = data.content && data.content[0] && data.content[0].text;
+  const text = extractText(data);
   if (!text) return { istSchwanLieferschein: false };
   const jsonMatch = text.match(/\{[\s\S]*\}/);
   if (!jsonMatch) return { istSchwanLieferschein: false };
