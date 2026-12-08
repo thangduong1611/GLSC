@@ -7090,8 +7090,17 @@ function anRender(){
     ? offen.map(function(a){
         var d=a.d;
         var dt=d.created?new Date(d.created).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
+        // d.status==='signed' = vom Gebietsleiter initiierter Antrag (sent_by_hr),
+        // den der Mitarbeiter gerade gegengezeichnet hat (siehe ulhrSend() in
+        // mitarbeiter.html) — landet hier in derselben Liste wie selbst
+        // eingereichte Anträge (die gar kein status-Feld haben). Ohne Hinweis
+        // nicht zu unterscheiden, ob der Mitarbeiter den Antrag selbst gestellt
+        // oder nur den vom Gebietsleiter vorgeschlagenen Termin unterschrieben hat.
+        var signedBadge = d.status==='signed'
+          ? ' <span class="badge" style="background:#1A5276;color:#fff">🆕 Neu unterschrieben</span>'
+          : '';
         return '<div style="display:flex;gap:10px;align-items:center;padding:10px;border:1px solid #E8E4E0;border-left:4px solid #1A5276;border-radius:6px;margin-bottom:8px;flex-wrap:wrap">'
-          +'<div style="flex:1;min-width:160px"><strong>'+(d.name||'?')+'</strong> · '+(d.filiale||'')+'<br>'
+          +'<div style="flex:1;min-width:160px"><strong>'+(d.name||'?')+'</strong> · '+(d.filiale||'')+signedBadge+'<br>'
           +'<span style="font-size:13px;color:#6B6860">'+fmtDate(d.von)+' – '+fmtDate(d.bis)+' · '+dt+'</span></div>'
           +'<button class="btn btn-sm" style="background:#1A5276;color:#fff;border-color:#1A5276" onclick="anTake(\''+a.docId+'\')" title="Übernommen — verschwindet danach aus dieser Liste">✓ Erledigt (übernehmen)</button>'
           +'<button class="btn btn-sm" style="color:#C0392B;border-color:#C0392B" onclick="anDelete(\''+a.docId+'\')">🗑</button>'
