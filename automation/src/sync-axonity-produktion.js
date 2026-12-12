@@ -108,7 +108,11 @@ async function listMarkets(page) {
   // verfügbare Option stellen (nicht "100" fest verdrahtet — falls die
   // Filialzahl irgendwann über 100 wächst, greift derselbe Bug sonst wieder),
   // statt mühsam durch Seiten zu klicken.
-  const perPageSelect = page.locator('.mud-table-pagination-select');
+  // Seit 10.12.2026 matcht dieser Selektor 3 Elemente statt 1 (live als
+  // Fehlschlag des 14:00-Laufs entdeckt, Exit-Code 1) — die meisten davon
+  // unsichtbare Duplikate. ":visible" filtert auf das eine klickbare
+  // (siehe dieselbe Diagnose in sync-axonity-umsatz.js).
+  const perPageSelect = page.locator('.mud-table-pagination-select:visible').first();
   await perPageSelect.click();
   await page.waitForTimeout(400);
   if ((await options.count()) === 0) {
@@ -122,10 +126,16 @@ async function listMarkets(page) {
   const rows = await page.locator('table tbody tr').all();
   const markets = [];
   for (const row of rows) {
+    // Seit 10.12.2026 kann eine Zeile ganz ohne Filial-Link vorkommen (z.B.
+    // eine Fußzeile) — getAttribute() auf 0 Treffern hängt sonst den vollen
+    // 30s-Timeout statt sofort zu scheitern (live in sync-axonity-umsatz.js
+    // gefunden und hier übernommen).
+    const link = row.locator('a[href^="/markets/"]');
+    if ((await link.count()) === 0) continue;
     const cells = row.locator('td');
     const marktNr = (await cells.nth(0).innerText()).trim();
     const standort = (await cells.nth(1).innerText()).trim();
-    const href = await row.locator('a[href^="/markets/"]').getAttribute('href');
+    const href = await link.first().getAttribute('href');
     if (marktNr && href) markets.push({ marktNr, standort, href });
   }
 

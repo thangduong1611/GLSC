@@ -92,7 +92,11 @@ async function readBestellungen(page) {
   // Felder (Storniert/Übertragen/Bearbeitet) werden nie mehr aktualisiert,
   // sobald sie über Seite 1 hinausrutschen. "Zeilen pro Seite" auf die
   // größte verfügbare Option stellen behebt beides.
-  const perPageSelect = page.locator('.mud-table-pagination-select');
+  // Seit 10.12.2026 matcht dieser Selektor 3 Elemente statt 1 (an derselben
+  // Stelle live in sync-axonity-produktion.js als Fehlschlag entdeckt) — die
+  // meisten davon unsichtbare Duplikate. ":visible" filtert auf das eine
+  // klickbare.
+  const perPageSelect = page.locator('.mud-table-pagination-select:visible').first();
   const pageSizeOptions = page.locator('[role="option"]');
   await perPageSelect.click();
   await page.waitForTimeout(400);

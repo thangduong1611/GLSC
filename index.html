@@ -458,6 +458,7 @@ window.onerror=function(msg,src,line){
     <div class="info">Mitarbeiter melden Lieferprobleme beim Kartoffel-Kuhn-Webshop direkt in der App und wählen dabei selbst den echten Auftrag + Artikel aus dem Cygnologic Hub. Hier die (automatisch übersetzte) Notiz prüfen/anpassen und einreichen — <strong>nichts wird ohne deine Freigabe im Cygnologic Hub erstellt.</strong></div>
     <div class="btn-row">
       <button class="btn" onclick="cygRun()" id="cyg-run-btn" style="flex:1;justify-content:center">🔄 Übersetzungen neu laden</button>
+      <button class="btn" onclick="cygOrdersSyncRun()" id="cyg-orders-sync-btn" style="flex:1;justify-content:center">📋 Auftrags-Katalog aktualisieren</button>
     </div>
     <div id="cyg-stat" style="font-size:12px;margin-top:8px;color:var(--mut)"></div>
     <div id="cyg-list" style="margin-top:10px"></div>
@@ -7906,6 +7907,29 @@ function cygRun(){
       btn.disabled=false;
       if(!res.ok){ stat.textContent='⚠️ Fehler: '+(res.d.error||'unbekannt'); stat.style.color='#C0392B'; return; }
       stat.textContent='✓ Übersetzungen aktualisiert.'; stat.style.color='#1E8449';
+    }).catch(function(e){ btn.disabled=false; stat.textContent='⚠️ Fehler: '+e.message; stat.style.color='#C0392B'; });
+}
+// Lädt den Auftrags-Katalog (cygnologic_orders) einer einzelnen Filiale neu —
+// das lief bis 10.12.2026 automatisch 1x täglich per Cloud Scheduler für ALLE
+// Filialen (abgeschaltet, Auftrag t.duong: ~15 Min. Playwright-Laufzeit jeden
+// Tag, egal ob gebraucht). Bewusst NUR eine Filiale statt "alle" — ein Klick
+// auf "alle" würde genau die abgeschaltete Kostenstelle wieder reproduzieren.
+function cygOrdersSyncRun(){
+  var syncUrl=REGION_SYNC_URL[activeRegion]; if(!syncUrl) return;
+  var marktNr=(prompt('Kostenstelle (Markt-Nr.) der Filiale, deren Auftragsliste im Cygnologic Hub aktualisiert werden soll:')||'').trim();
+  if(!marktNr) return;
+  var btn=document.getElementById('cyg-orders-sync-btn'), stat=document.getElementById('cyg-stat');
+  btn.disabled=true; stat.textContent='⏳ Lade Aufträge von '+marktNr+' aus dem Cygnologic Hub… (bis zu 3 Min.)'; stat.style.color='#6B6860';
+  firebase.auth().currentUser.getIdToken().then(function(idToken){
+    return fetch(syncUrl+'/internal/cygnologic-orders-sync-manual', {
+      method:'POST', headers:{'Content-Type':'application/json', Authorization:'Bearer '+idToken},
+      body: JSON.stringify({marktNr:marktNr})
+    });
+  }).then(function(r){ return r.json().then(function(d){ return {ok:r.ok, d:d}; }); })
+    .then(function(res){
+      btn.disabled=false;
+      if(!res.ok){ stat.textContent='⚠️ Fehler: '+(res.d.error||'unbekannt'); stat.style.color='#C0392B'; return; }
+      stat.textContent='✓ Auftragsliste von '+marktNr+' aktualisiert.'; stat.style.color='#1E8449';
     }).catch(function(e){ btn.disabled=false; stat.textContent='⚠️ Fehler: '+e.message; stat.style.color='#C0392B'; });
 }
 function cygRender(){
