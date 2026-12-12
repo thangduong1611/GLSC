@@ -317,6 +317,18 @@ function drPeriodeISO(){
   var d = new Date();
   return d.getFullYear()+'-'+drPad(d.getMonth()+1);
 }
+// Letzte n Perioden (aktueller Monat zuerst), z.B. ['2026-12','2026-11','2026-10'] —
+// begrenzt die Umsatz-Abfrage auf ein paar Monate statt der kompletten Historie
+// (Auftrag t.duong 12.12.2026: Ladezeit/Datenvolumen, siehe drStartListeners()).
+function drLastNPerioden(n){
+  var out = [];
+  var d = new Date();
+  for(var i=0;i<n;i++){
+    out.push(d.getFullYear()+'-'+drPad(d.getMonth()+1));
+    d.setMonth(d.getMonth()-1);
+  }
+  return out;
+}
 function drFmtEUR(n){
   return (n||0).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
 }
@@ -325,6 +337,16 @@ function drInit(){
   if(!window.FB_CONFIG){ document.getElementById('dr-content').innerHTML = '<div class="empty-state">⚠️ fb-config.js fehlt oder ist leer.</div>'; return; }
   if(!firebase.apps.length) firebase.initializeApp(FB_CONFIG);
   drDb = firebase.firestore();
+  // OFFLINE-CACHE: zeigt beim Öffnen/Regionswechsel sofort die zuletzt bekannten
+  // Daten an, statt auf den Server zu warten — Firestore aktualisiert danach im
+  // Hintergrund automatisch (Auftrag t.duong 12.12.2026, gleiches Muster wie in
+  // mitarbeiter.html/fbEnsureApp()). {synchronizeTabs:true}, falls mehrere Tabs
+  // gleichzeitig offen sind (z.B. Ost + West nebeneinander).
+  try{
+    drDb.enablePersistence({synchronizeTabs:true}).catch(function(err){
+      console.warn('FB persistence nicht aktiv:', err && err.code);
+    });
+  }catch(e){ console.warn('FB persistence Fehler', e); }
 
   firebase.auth().onAuthStateChanged(function(user){
     if(user && user.email){
@@ -445,8 +467,12 @@ function drStartListeners(){
   // Kalenderperiode hinterher (bis der Sync-Job für den laufenden Monat
   // Daten geschrieben hat, ist "aktueller Monat" leer). Stattdessen die
   // jeweils neueste tatsächlich vorhandene Periode ermitteln und anzeigen.
+  // Nur die letzten 3 Perioden abfragen statt der kompletten Historie — die
+  // wächst jeden Monat weiter (Stand 12.12.2026: 200 Dokumente für "ost"
+  // über 15 Monate, obwohl nur ~15 davon — die neueste Periode — angezeigt
+  // werden; 3 Monate decken den "aktueller Monat noch leer"-Fall sicher ab).
   if(drUnsubUmsatz) drUnsubUmsatz();
-  drUnsubUmsatz = drDb.collection('filiale_umsatz').where('region','==',activeRegion)
+  drUnsubUmsatz = drDb.collection('filiale_umsatz').where('region','==',activeRegion).where('periode','in',drLastNPerioden(3))
     .onSnapshot(function(snap){
       var byPeriode = {};
       snap.forEach(function(doc){

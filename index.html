@@ -5841,6 +5841,15 @@ function fbInit(onReady){
   try{
     if(!firebase.apps.length) firebase.initializeApp(FB_CONFIG);
     fbDb=firebase.firestore();
+    // OFFLINE-CACHE: zeigt beim Öffnen sofort die zuletzt bekannten Daten an,
+    // statt auf den Server zu warten — Firestore aktualisiert danach im
+    // Hintergrund automatisch (Auftrag t.duong 12.12.2026, gleiches Muster wie
+    // in mitarbeiter.html/fbEnsureApp()).
+    try{
+      fbDb.enablePersistence({synchronizeTabs:true}).catch(function(err){
+        console.warn('FB persistence nicht aktiv:', err && err.code);
+      });
+    }catch(e){ console.warn('FB persistence Fehler', e); }
     firebase.auth().onAuthStateChanged(function(user){
       if(user && user.email){
         fbReady=true;
