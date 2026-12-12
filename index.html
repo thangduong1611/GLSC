@@ -1703,11 +1703,47 @@ function loadEmps() { try { return JSON.parse(localStorage.getItem('sc_emps') ||
 function saveEmps(arr) { localStorage.setItem('sc_emps', JSON.stringify(arr)); }
 
 // ─── TABS ─────────────────────────────────────────────────────
+// LAZY-LOADING: Firestore-Listener für einen Tab erst beim ersten Öffnen starten,
+// statt schon beim Login/Regionswechsel alle ~10 Tabs gleichzeitig zu laden (einige
+// davon mit Fotos als Base64 direkt im Dokument — Krankmeldung, Belege, Wareneingang,
+// Inspektionen). Einmal gestartet läuft der Listener wie bisher weiter, auch wenn man
+// wegklickt; bei Regionswechsel wird nur neu gebunden, was schon mal geöffnet wurde.
+// "krank" ist der Standard-Tab beim Login (schon sichtbar, kein Klick nötig) und wird
+// deshalb separat sofort als "geöffnet" markiert (siehe fbInit-Aufruf unten).
+// Auftrag t.duong 12.12.2026 (Ladezeit index.html).
+var __lazyTabLoaded = {};
+var __lazyTabLoaders = {
+  krank: function(){ krStartListener(); },
+  belege: function(){ blStartListener(); },
+  we: function(){
+    weStartListener();
+    if(typeof schwanBindRegion==='function') schwanBindRegion();
+    if(typeof cygBindRegion==='function') cygBindRegion();
+  },
+  ug: function(){ ugStartListener(); },
+  inspektion: function(){ isStartListener(); },
+  av: function(){ avStartListener(); }
+};
+function lazyEnsureTab(id){
+  if(__lazyTabLoaded[id]) return; // läuft schon weiter, nicht erneut starten
+  var loader = __lazyTabLoaders[id];
+  if(!loader) return;
+  loader();
+  __lazyTabLoaded[id] = true;
+}
+// Nur die Tabs neu binden, die schon mal geöffnet wurden (z.B. bei Regionswechsel) —
+// nie geöffnete Tabs bleiben weiterhin ungeladen.
+function lazyRebindOpenedTabs(){
+  Object.keys(__lazyTabLoaded).forEach(function(id){
+    if(__lazyTabLoaded[id]) __lazyTabLoaders[id]();
+  });
+}
 function sw(id, el) {
   document.querySelectorAll('.app-ico').forEach(t=>t.classList.remove('active'));
   document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
   el.classList.add('active');
   document.getElementById('panel-'+id).classList.add('active');
+  lazyEnsureTab(id);
   if(id==='emp'){renderEmpTable();fvPopulate();}
   if(id==='news') nwRender();
   if(id==='urlaub'){ uManualPopulate(); uLoadResturlaub(); }
@@ -5832,7 +5868,7 @@ function fbBootStatus(){
     fbPendingCardShow('⚠️ Firebase-Bibliothek nicht geladen. Internet/Adblocker prüfen und Seite neu laden.', '#C0392B');
     return;
   }
-  fbInit(function(){ authGateHide(); checkFirstStart(); fbStartPending(); nwStartListener(); nwReadsStartListener(); krStartListener(); anStartListener(); blStartListener(); avStartListener(); weStartListener(); ugStartListener(); isStartListener(); empsSyncListener(); filialenSyncListener(); });
+  fbInit(function(){ authGateHide(); checkFirstStart(); fbStartPending(); nwStartListener(); nwReadsStartListener(); lazyEnsureTab('krank'); empsSyncListener(); filialenSyncListener(); });
 }
 function fbSlug(f){ return (''+f).replace(/\s+/g,'_').toLowerCase(); }
 function fbInit(onReady){
@@ -6039,8 +6075,9 @@ function regionRenderSwitcher(){
   if(typeof weekWeloBindRegion==='function') weekWeloBindRegion();
   if(typeof urRulesRender==='function') urRulesRender();
   if(typeof wsRenderToggle==='function') wsRenderToggle();
-  if(typeof schwanBindRegion==='function') schwanBindRegion();
-  if(typeof cygBindRegion==='function') cygBindRegion();
+  // schwanBindRegion()/cygBindRegion(): nur noch über lazyEnsureTab('we')/
+  // lazyRebindOpenedTabs() aufgerufen (Teil des "we"-Tabs, siehe oben) — nicht
+  // mehr hier bei jedem Login/Regionswechsel unabhängig vom geöffneten Tab.
   var wrap=document.getElementById('region-switcher-wrap');
   var label=document.getElementById('region-switcher-label');
   if(!wrap||!label) return;
@@ -6064,13 +6101,8 @@ function regionSwitchTo(r){
 }
 function regionRebindListeners(){
   fbStartPending();
-  krStartListener();
   anStartListener();
-  blStartListener();
-  avStartListener();
-  weStartListener();
-  ugStartListener();
-  isStartListener();
+  lazyRebindOpenedTabs();
   if(typeof empsSyncListener==='function') empsSyncListener();
   if(typeof filialenSyncListener==='function') filialenSyncListener();
 }
