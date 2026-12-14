@@ -444,7 +444,12 @@ service cloud.firestore {
       allow list: if isManagerForRegion(resource.data.region);
       allow update: if isManagerForRegion(docRegion(resource.data))
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['confirmedSelection']);
-      allow create, delete: if false;
+      // Löschen (z.B. erkanntes Duplikat, siehe cygDiscard/cygDupSignature
+      // in index.html) nur für den zuständigen Gebietsleiter, kein create
+      // von außen — das übernimmt ausschließlich sync-cygnologic-lookup.js
+      // per Admin-SDK.
+      allow delete: if isManagerForRegion(docRegion(resource.data));
+      allow create: if false;
     }
 
     // Audit-Log für den Manager-Schnellzugriff "Als Mitarbeiter ansehen"

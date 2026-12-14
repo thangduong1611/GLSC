@@ -8048,21 +8048,45 @@ function cygOrdersSyncRun(){
       stat.textContent='✓ Auftragsliste von '+marktNr+' aktualisiert.'; stat.style.color='#1E8449';
     }).catch(function(e){ btn.disabled=false; stat.textContent='⚠️ Fehler: '+e.message; stat.style.color='#C0392B'; });
 }
+// Duplikat-Erkennung: derselbe Mitarbeiter kann durch Doppelklick/Doppeltipp
+// beim Senden (mitarbeiter.html, cygSubmit — seit 14.12.2026 zusätzlich per
+// cygSubmitLock clientseitig gebremst, aber bereits gesendete Alt-Duplikate
+// bleiben in cygnologic_reports stehen) dieselbe Meldung mehrfach erzeugen —
+// live beobachtet bei Bovenden/402207 am 14.12.2026 (2 identische Meldungen,
+// 2 Sekunden auseinander). Gleiche Meldung = gleicher Mitarbeiter + Auftrag +
+// Artikel/Menge/Grund + Notiz. Gruppieren und nur EINE Karte zum Einreichen
+// anzeigen; die anderen werden als Duplikat markiert und beim Löschen/
+// Einreichen der Karte gleich mit entfernt.
+function cygDupSignature(d){
+  var items=(d.items||[]).map(function(it){ return (it.artikelCode||'')+'|'+(it.menge!=null?it.menge:'')+'|'+(it.grund||''); }).sort().join(';');
+  return (d.empId||'')+'::'+(d.marktNr||'')+'::'+(d.auftragNr||'')+'::'+items+'::'+(d.originalNote||'').trim();
+}
 function cygRender(){
   var box=document.getElementById('cyg-list'), badge=document.getElementById('cyg-badge');
   if(!box) return;
   var pending=cygMatches.filter(function(m){ return m.d.status==='ready_for_review'; });
   var errors=cygMatches.filter(function(m){ return m.d.status==='lookup_error'||m.d.status==='submit_error'; });
-  if(badge){ badge.style.display=pending.length?'inline-block':'none'; badge.textContent=pending.length; }
-  if(!pending.length && !errors.length){ box.innerHTML='<div style="font-size:13px;color:var(--mut)">Keine offenen Cygnologic-Meldungen.</div>'; return; }
+  var groups={};
+  pending.forEach(function(m){
+    var sig=cygDupSignature(m.d);
+    (groups[sig]=groups[sig]||[]).push(m);
+  });
+  var primaries=Object.keys(groups).map(function(sig){
+    var g=groups[sig].slice().sort(function(a,b){ return a.docId<b.docId?-1:1; });
+    return {m:g[0], dupIds:g.slice(1).map(function(x){return x.docId;})};
+  });
+  if(badge){ badge.style.display=primaries.length?'inline-block':'none'; badge.textContent=primaries.length; }
+  if(!primaries.length && !errors.length){ box.innerHTML='<div style="font-size:13px;color:var(--mut)">Keine offenen Cygnologic-Meldungen.</div>'; return; }
   box.innerHTML = errors.map(function(m){
     return '<div style="padding:10px;border:1px solid #F5C6CB;background:#FDEDEE;border-radius:6px;margin-bottom:8px;font-size:13px">'
       +'<strong>'+(m.d.filiale||'?')+'</strong> — Fehler: '+(m.d.lookupError||m.d.submitError||'unbekannt')
       +'</div>';
-  }).join('') + pending.map(cygRenderCard).join('');
+  }).join('') + primaries.map(function(p){ return cygRenderCard(p.m, p.dupIds); }).join('');
 }
-function cygRenderCard(m){
+function cygRenderCard(m, dupIds){
   var d=m.d, id=m.docId;
+  dupIds=dupIds||[];
+  var allIds=[id].concat(dupIds);
   if(cygSubmitting[id]){
     return '<div style="padding:12px;border:1px solid #E8E4E0;border-radius:6px;margin-bottom:10px">'
       +'<div style="margin-bottom:6px"><strong>'+(d.empName||'?')+'</strong> · '+(d.filiale||'')+'</div>'
@@ -8071,10 +8095,17 @@ function cygRenderCard(m){
   }
   var items=d.items||[];
   var itemsHtml=items.map(function(it){
+    var photos=[];
+    if(it.produktFoto) photos.push({src:it.produktFoto,label:(it.artikelName||it.artikelCode||'Artikel')+' – Produktfoto'});
+    if(it.etikettFoto) photos.push({src:it.etikettFoto,label:(it.artikelName||it.artikelCode||'Artikel')+' – Lieferschein'});
+    var thumbs=photos.map(function(p){
+      var safeSrc=p.src.replace(/'/g,"\\'"), safeLabel=(p.label||'').replace(/'/g,"\\'");
+      return '<img src="'+p.src+'" style="width:56px;height:56px;object-fit:cover;border-radius:6px;border:1px solid #E8E4E0;cursor:pointer;margin-right:4px" onclick="weOpenImg(\''+safeSrc+'\',\''+safeLabel+'\')" title="'+(p.label||'')+' – klicken zum Vergrößern">';
+    }).join('');
     return '<div style="padding:8px;background:var(--bg);border-radius:6px;margin-bottom:6px;font-size:13px">'
       +'<strong>'+uglXmlEscape(it.artikelName||it.artikelCode||'?')+'</strong> ('+uglXmlEscape(it.artikelCode||'')+')'
       +' · '+(it.menge!=null?it.menge:'?')+' Stück · '+uglXmlEscape(it.grund||'')
-      +(it.produktFoto?' · 📷 Produkt':'')+(it.etikettFoto?' · 📷 Lieferschein':'')
+      +(thumbs?'<div style="margin-top:6px">'+thumbs+'</div>':'')
       +'</div>';
   }).join('');
   // Übersetzung schlägt (z.B. fehlender/ungültiger API-Key, API-Fehler) still
@@ -8087,18 +8118,41 @@ function cygRenderCard(m){
   var translateWarning = notUebersetzt
     ? '<div style="font-size:12px;font-weight:600;color:#8A5A00;background:#FFF7E6;border:1px solid #F0C070;border-radius:6px;padding:6px 8px;margin-bottom:8px">⚠️ Automatische Übersetzung nicht verfügbar — Notiz unten ist noch das Original, bitte vor dem Einreichen manuell ins Deutsche übersetzen/anpassen.</div>'
     : '';
+  var dupWarning = dupIds.length
+    ? '<div style="font-size:12px;font-weight:600;color:#8A5A00;background:#FFF7E6;border:1px solid #F0C070;border-radius:6px;padding:6px 8px;margin-bottom:8px">⚠️ '+dupIds.length+' identische Mehrfachmeldung(en) ausgeblendet (vermutlich Doppelklick beim Senden) — wird beim Einreichen oder Löschen automatisch mit entfernt.</div>'
+    : '';
   return '<div style="padding:12px;border:1px solid #E8E4E0;border-radius:6px;margin-bottom:10px">'
     +'<div style="margin-bottom:6px"><strong>'+(d.empName||'?')+'</strong> · '+(d.filiale||'')+'<br>'
     +'<span style="font-size:12px;color:var(--mut)">Auftrag #'+(d.auftragNr||'?')+(d.auftragDatum?' · '+fmtDate(d.auftragDatum):'')+'</span></div>'
+    +dupWarning
     +itemsHtml
     +translateWarning
     +'<label style="font-size:11px">Notiz (wird so im Cygnologic Hub eingetragen)</label><textarea id="cyg-note-'+id+'" rows="2">'+uglXmlEscape(d.translatedNote||d.originalNote||'')+'</textarea>'
     +'<div class="btn-row" style="margin-top:8px">'
-    +'<button class="btn btn-grn" onclick="cygManagerSubmit(\''+id+'\')" style="flex:1;justify-content:center">✅ In Cygnologic Hub einreichen</button>'
+    +'<button class="btn btn-grn" onclick="cygManagerSubmit(\''+id+'\',\''+dupIds.join(',')+'\')" style="flex:1;justify-content:center">✅ In Cygnologic Hub einreichen</button>'
+    +'<button class="btn" onclick="cygDiscard(\''+allIds.join(',')+'\'.split(\',\'))" title="Meldung löschen (z.B. Duplikat oder ungültig)" style="flex:0 0 auto;color:#C0392B">🗑</button>'
     +'</div>'
     +'</div>';
 }
-function cygManagerSubmit(id){
+function cygDeleteReportAndMatch(id){
+  var m=cygMatches.find(function(x){return x.docId===id;});
+  var delMatch = m ? m.ref.delete().catch(function(){}) : Promise.resolve();
+  var delReport = fbDb.collection('cygnologic_reports').doc(id).delete().catch(function(){});
+  return Promise.all([delMatch, delReport]);
+}
+function cygDiscard(ids){
+  ids=(ids||[]).filter(Boolean);
+  if(!ids.length) return;
+  var msg = ids.length>1
+    ? ('Diese Meldung inkl. '+(ids.length-1)+' erkanntem Duplikat wirklich löschen?')
+    : 'Diese Meldung wirklich löschen?';
+  if(!confirm(msg)) return;
+  Promise.all(ids.map(cygDeleteReportAndMatch))
+    .then(function(){ toast('✓ Gelöscht'); })
+    .catch(function(e){ toast('⚠️ Fehler: '+e.message, true); });
+}
+function cygManagerSubmit(id, dupIdsStr){
+  var dupIds=(dupIdsStr||'').split(',').filter(Boolean);
   var m=cygMatches.find(function(x){return x.docId===id;}); if(!m) return;
   var finalNote=(document.getElementById('cyg-note-'+id)||{}).value||'';
   if(!confirm('Reklamation für "'+(m.d.filiale||'?')+'" jetzt wirklich im Cygnologic Hub erstellen?\n\nAuftrag: #'+(m.d.auftragNr||'?')+'\nArtikel: '+((m.d.items||[]).length))) return;
@@ -8124,6 +8178,11 @@ function cygManagerSubmit(id){
       delete cygSubmitting[id]; cygRender();
       if(!res.ok){ toast('⚠️ Fehler: '+(res.d.error||'unbekannt'), true); return; }
       toast('✓ Bei Cygnologic Hub eingereicht');
+      // Als Duplikate erkannte Mehrfachmeldungen (siehe cygDupSignature) sind
+      // mit dieser Einreichung erledigt — sonst würden sie als eigene, neue
+      // Meldung erneut auftauchen und könnten versehentlich ein 2. Mal im
+      // Cygnologic Hub eingereicht werden.
+      if(dupIds.length) Promise.all(dupIds.map(cygDeleteReportAndMatch)).catch(function(){});
     }).catch(function(e){
       delete cygSubmitting[id]; cygRender();
       toast('⚠️ Fehler: '+e.message, true);

@@ -575,7 +575,7 @@ window.onerror=function(msg,src,line){
           <div id="cyg-budget-txt" style="font-size:11px;color:var(--mut);margin-top:4px"></div>
         </div>
         <div class="btn-row">
-          <button class="btn btn-grn" onclick="cygSubmit()" data-i18n="cyg_btn_submit">📤 Reklamation melden</button>
+          <button class="btn btn-grn" id="cyg-submit-btn" onclick="cygSubmit()" data-i18n="cyg_btn_submit">📤 Reklamation melden</button>
         </div>
       </div>
     </div>
@@ -4349,7 +4349,9 @@ function cygValidate(){
   }
   return true;
 }
+var cygSubmitLock=false;
 function cygSubmit(){
+  if(cygSubmitLock) return; // doppelter Klick (z.B. Doppeltipp auf dem Handy) soll keine 2. Meldung erzeugen
   var sess=maSession(); if(!sess) return;
   if(!cygValidate()) return;
   if(!fbReady||!fbDb){ toast(t('cyg_fail')+'offline',true); return; }
@@ -4365,10 +4367,17 @@ function cygSubmit(){
     status:'offen',
     createdAt:new Date().toISOString(), gemeldetAt:null
   };
+  cygSubmitLock=true;
+  var btn=document.getElementById('cyg-submit-btn'); if(btn) btn.disabled=true;
   fbDb.collection('cygnologic_reports').add(doc).then(function(){
     toast(t('cyg_sent'));
     cygResetForm();
-  }).catch(function(e){ toast(t('cyg_fail')+e.message,true); });
+  }).catch(function(e){
+    toast(t('cyg_fail')+e.message,true);
+  }).then(function(){
+    cygSubmitLock=false;
+    if(btn) btn.disabled=false;
+  });
 }
 function cygResetForm(){
   document.getElementById('cyg-auftrag').value='';
