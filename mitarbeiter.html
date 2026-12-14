@@ -780,6 +780,7 @@ var fbReady=false, fbDb=null, fbUnsub=null, maFbUrlaub=[], maFbPlans={};
 var maPlanUnsub=null, maPlanKey=null;
 var maWeekDownloadData=[]; // von maRenderDP() befuellt, siehe maDownloadWeekPdf()
 var maPlanUnsubs={}, maGridStore=null;
+var maNotizUnsubs={}, maFbNotizen={}; // filSlug -> Array<{date,text,filiale}>, siehe index.html dpNotizListener()
 var maFbPlanPdfs={}, maPlanPdfUnsubs={};
 var maNews=[], maNewsUnsub=null;
 var maNewsReads={}, maNewsReadsUnsub=null;
@@ -3502,7 +3503,7 @@ function maRefreshProfile(){
     maSetSession(sess);
     maAllocInfo(sess);
     document.getElementById('hdr-sub').textContent=sess.name+' · '+(sess.filiale||t('no_fil'));
-    if(filialeChanged){ maFbPlans={}; maPlanKey=null; if(maPlanUnsub){try{maPlanUnsub();}catch(e){}maPlanUnsub=null;} maClearPlanSubs(); maFbPlanPdfs={}; maClearPlanPdfSubs(); maGridStore=null; maStartFbUrlaub(sess); maRenderDP(); maRenderCal(); maRenderUlList();
+    if(filialeChanged){ maFbPlans={}; maPlanKey=null; if(maPlanUnsub){try{maPlanUnsub();}catch(e){}maPlanUnsub=null;} maClearPlanSubs(); maClearNotizSubs(); maFbPlanPdfs={}; maClearPlanPdfSubs(); maGridStore=null; maStartFbUrlaub(sess); maRenderDP(); maRenderCal(); maRenderUlList();
       // Inventur-Dokumentschlüssel hängt ebenfalls von der Filiale ab (inventur_counts/{month}__{slug}).
       // Ohne Neu-Bindung hier würden weitere Eingaben in ein anderes Dokument als bisher gespeichert
       // werden — bereits eingetippte Mengen (im Speicher/lokal) bleiben dabei erhalten, nur der
@@ -4743,6 +4744,18 @@ function maEnsurePlan(key){
   }, function(e){ maFbPlans[key]=null; maRenderDP(); });
 }
 function maClearPlanSubs(){ Object.keys(maPlanUnsubs).forEach(function(k){try{maPlanUnsubs[k]();}catch(e){}}); maPlanUnsubs={}; }
+// Notiz des Gebietsleiters für alle Mitarbeiter einer Filiale (z.B. Tagesziel),
+// siehe index.html dpNotizListener()/dpNotizSave() — eine Liste pro Filiale,
+// nicht pro Monat (es sind ohnehin nur wenige Einträge).
+function maEnsureNotiz(filSlug){
+  if(!fbReady||!fbDb||maNotizUnsubs[filSlug]) return;
+  maNotizUnsubs[filSlug]=fbDb.collection('dienstplan_notizen').where('filSlug','==',filSlug).onSnapshot(function(snap){
+    var raw=[]; snap.forEach(function(doc){ raw.push(doc.data()||{}); });
+    maFbNotizen[filSlug]=raw;
+    maRenderDP();
+  }, function(e){ maFbNotizen[filSlug]=[]; });
+}
+function maClearNotizSubs(){ Object.keys(maNotizUnsubs).forEach(function(k){try{maNotizUnsubs[k]();}catch(e){}}); maNotizUnsubs={}; maFbNotizen={}; }
 function maGridStoreChange(v){ maGridStore=v; maRenderDP(); }
 // Eigene Schicht-Map in einem Plan (exakter Key, sonst Fuzzy per ID)
 function maMyShiftIn(plan,sess){
@@ -4796,7 +4809,7 @@ function maRenderDP(){
   // Pläne aller (Haupt- + Zweit-)Filialen laden
   var plans={};
   if(fbReady&&fbDb){
-    stores.forEach(function(store){ var key=fbSlug(store)+'__'+month; maEnsurePlan(key); plans[store]=maFbPlans[key]; });
+    stores.forEach(function(store){ var key=fbSlug(store)+'__'+month; maEnsurePlan(key); plans[store]=maFbPlans[key]; maEnsureNotiz(fbSlug(store)); });
     var mainKey=fbSlug(sess.filiale)+'__'+month;
     if(maFbPlans[mainKey]===undefined){ out.innerHTML='<div style="color:var(--mut);font-size:13px;padding:8px 0">'+t('dp_loading')+'</div>'; maRenderZielInfo(sess); return; }
   } else {
@@ -4812,6 +4825,30 @@ function maRenderDP(){
   var maOv=maUrlaubOverlay();
   var myOv=maOv[''+sess.id]||{};
   var multi=stores.length>1;
+
+  // ── NOTIZ DES GEBIETSLEITERS (z.B. Tagesziel) — für alle Mitarbeiter der
+  // Filiale sichtbar, siehe index.html dpNotizSave(). Ganz oben, damit sie
+  // niemand übersieht; nur Einträge des gerade angezeigten Monats.
+  var todayIso0=new Date(); todayIso0=todayIso0.getFullYear()+'-'+('0'+(todayIso0.getMonth()+1)).slice(-2)+'-'+('0'+todayIso0.getDate()).slice(-2);
+  var notizEntries=[];
+  stores.forEach(function(store){
+    (maFbNotizen[fbSlug(store)]||[]).forEach(function(n){
+      if(n.date && n.date.slice(0,7)===month) notizEntries.push({date:n.date, text:n.text||'', store:store});
+    });
+  });
+  notizEntries.sort(function(a,b){ return a.date<b.date?-1:1; });
+  var notizH='';
+  if(notizEntries.length){
+    notizH='<div style="background:#FFF7E6;border:1px solid #F0C070;border-radius:10px;padding:10px 14px;margin-bottom:14px">'
+      +notizEntries.map(function(n){
+        var dd=n.date.split('-').reverse().join('.');
+        var isToday=n.date===todayIso0;
+        var storeTag=multi?' <span style="color:var(--mut);font-weight:400">('+n.store+')</span>':'';
+        var txt=(''+n.text).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+        return '<div style="padding:4px 0;'+(isToday?'font-weight:700':'')+'">📝 '+dd+storeTag+': '+txt+'</div>';
+      }).join('')
+      +'</div>';
+  }
 
   // ── MEINE SCHICHTEN (alle Filialen zusammengeführt) ──
   var myShiftByStore={};
@@ -4918,7 +4955,7 @@ function maRenderDP(){
     });
     gridH+='</tbody></table></div>';
   }
-  out.innerHTML=myH+gridH;
+  out.innerHTML=notizH+myH+gridH;
   maRenderZielInfo(sess);
 }
 // PDF-Listener pro Filiale/Monat (von HR veröffentlicht)

@@ -123,6 +123,17 @@ service cloud.firestore {
       allow read, write: if isAuthed();
     }
 
+    // Notiz für alle Mitarbeiter einer Filiale (z.B. Tagesziel), im Dienstplan
+    // der Mitarbeiter-App sichtbar — eigene Collection statt Feld in plan/{docId},
+    // damit sie unabhängig von der Schichtplan-Merge-Logik bleibt. Lesen: jeder
+    // angemeldete Nutzer (gleiches Muster wie filialen_meta) — Schreiben: nur der
+    // Gebietsleiter der zuständigen Region.
+    match /dienstplan_notizen/{docId} {
+      allow get, list: if isAuthed();
+      allow create, update: if isManagerForRegion(request.resource.data.region);
+      allow delete: if isManagerForRegion(docRegion(resource.data));
+    }
+
     // ══════════════════════════════════════════════════════════
     // GLOBALE KONFIGURATION — shared across regions, any manager
     // ══════════════════════════════════════════════════════════

@@ -1547,6 +1547,16 @@ window.onerror=function(msg,src,line){
           <button class="btn btn-sm" onclick="dpAddManual()" style="height:36px;margin-bottom:0">+ Manuell</button>
         </div>
       </div>
+      <div class="card" id="dp-notiz-card">
+        <div class="card-title">📝 Notiz für alle Mitarbeiter dieser Filiale</div>
+        <div class="info">Erscheint im Dienstplan der Mitarbeiter-App an dem gewählten Tag — z.B. ein Tagesziel wie "Heute möchte ich 2.500 € Umsatz erreichen". Leer speichern löscht die Notiz dieses Tages.</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+          <div><label>Datum</label><input type="date" id="dp-notiz-date"></div>
+          <div style="flex:1;min-width:220px"><label>Notiz</label><input type="text" id="dp-notiz-text" placeholder="z.B. Heute möchte ich 2.500 € Umsatz erreichen" maxlength="200"></div>
+          <button class="btn btn-grn" onclick="dpNotizSave()" style="height:36px;margin-bottom:0">💾 Speichern</button>
+        </div>
+        <div id="dp-notiz-list" style="font-size:13px;margin-top:10px"></div>
+      </div>
       <datalist id="dp-presets"><option value="Frei"><option value="Urlaub"><option value="Krank"><option value="05:30-11:30"><option value="07:00-13:00"><option value="07:00-14:00"><option value="09:00-15:00"><option value="12:00-18:00"><option value="16:00-19:00"><option value="08:00-14:00"></datalist>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
         <button class="btn btn-sm" onclick="dpSuggest()" style="background:#185FA5;color:#fff;border-color:#185FA5">💡 Vorschlag aus Vormonat</button>
@@ -4096,6 +4106,8 @@ function dpInit(){
   var blSel=document.getElementById('dp-bundesland');if(blSel){var savedBl=localStorage.getItem('sc_dp_bl_'+f.replace(/\s+/g,'_').toLowerCase());if(savedBl)blSel.value=savedBl;}
   dpRenderEmpTags();dpRenderWeeks();dpPopulateAddSel();
   dpBindCloud(f,m);
+  dpNotizListener(f);
+  var dnEl=document.getElementById('dp-notiz-date'); if(dnEl&&!dnEl.value) dnEl.value=dpISO(new Date());
   dpLoadAdjacentPlan(f,m).then(function(){ dpApplyBoundaryMerge(); dpRenderWeeks(); });
   dpLoadElsewhere();
   dpLoadAzKonto();
@@ -4704,6 +4716,69 @@ function dpRenderCopyStatus(weekCount){
 // gerade eine andere KW desselben Dokuments) den lokal gespeicherten,
 // aber noch unveröffentlichten Monat sofort wieder überschreiben.
 function dpSave(){dpSaveFromDOM();dpStoreLS(dpKey(),{employees:dpEmployees,shifts:dpShifts});toast('✓ Dienstplan gespeichert!');}
+// ── Notiz für alle Mitarbeiter dieser Filiale (Auftrag t.duong 14.12.2026:
+// z.B. ein Tagesziel wie "Heute möchte ich 2.500 € Umsatz erreichen", das im
+// Dienstplan der Mitarbeiter-App an dem jeweiligen Tag erscheint). Eigene,
+// kleine Collection statt eines Felds im plan-Dokument — hält sie unabhängig
+// von der Schichtplan-Merge-Logik (dpPublishWeekCore() etc.), die bewusst
+// nur Wochen-für-Woche mischt.
+var dpNotizUnsub=null, dpNotizen=[];
+function dpNotizListener(f){
+  if(dpNotizUnsub){ try{dpNotizUnsub();}catch(e){} dpNotizUnsub=null; }
+  dpNotizen=[];
+  if(!fbReady||!fbDb||!f){ dpNotizRender(); return; }
+  dpNotizUnsub=fbDb.collection('dienstplan_notizen').where('filSlug','==',fbSlug(f)).onSnapshot(function(snap){
+    var raw=[]; snap.forEach(function(doc){ raw.push({id:doc.id, d:doc.data()||{}}); });
+    dpNotizen=raw.sort(function(a,b){ return (a.d.date||'')<(b.d.date||'')?1:-1; }); // neueste zuerst
+    dpNotizRender();
+  }, function(e){ console.warn('dienstplan_notizen', e); });
+}
+function dpNotizRender(){
+  var box=document.getElementById('dp-notiz-list'); if(!box) return;
+  if(!dpNotizen.length){ box.innerHTML='<div style="color:var(--mut)">Noch keine Notizen für diese Filiale.</div>'; return; }
+  box.innerHTML=dpNotizen.map(function(n){
+    var iso=n.d.date||'', dd=iso?iso.split('-').reverse().join('.'):'?';
+    var txt=(''+(n.d.text||'')).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    return '<div style="display:flex;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--brd)">'
+      +'<strong style="white-space:nowrap">'+dd+'</strong>'
+      +'<span style="flex:1">'+txt+'</span>'
+      +'<button class="btn btn-sm" onclick="dpNotizEdit(\''+n.id+'\')" title="Bearbeiten">✎</button>'
+      +'<button class="btn btn-sm" onclick="dpNotizDelete(\''+n.id+'\')" title="Löschen" style="color:#C0392B">🗑</button>'
+      +'</div>';
+  }).join('');
+}
+function dpNotizEdit(id){
+  var n=dpNotizen.find(function(x){return x.id===id;}); if(!n) return;
+  document.getElementById('dp-notiz-date').value=n.d.date||'';
+  document.getElementById('dp-notiz-text').value=n.d.text||'';
+  document.getElementById('dp-notiz-text').focus();
+}
+function dpNotizSave(){
+  var f=dpGetFiliale(); if(!f){ alert('Bitte zuerst eine Filiale wählen.'); return; }
+  if(!fbReady||!fbDb){ alert('Keine Verbindung zu Firebase.'); return; }
+  var date=document.getElementById('dp-notiz-date').value;
+  var text=document.getElementById('dp-notiz-text').value.trim();
+  if(!date){ alert('Bitte ein Datum wählen.'); return; }
+  var id=fbSlug(f)+'__'+date;
+  if(!text){ dpNotizDeleteId(id, true); return; } // leer gespeichert = löschen
+  fbDb.collection('dienstplan_notizen').doc(id).set({
+    filiale:f, filSlug:fbSlug(f), region:activeRegion, date:date, text:text,
+    by:(firebase.auth().currentUser&&firebase.auth().currentUser.email)||'?',
+    at:new Date().toISOString()
+  }).then(function(){
+    toast('✓ Notiz gespeichert');
+    document.getElementById('dp-notiz-text').value='';
+  }).catch(function(e){ alert('Fehler: '+e.message); });
+}
+function dpNotizDeleteId(id, silent){
+  fbDb.collection('dienstplan_notizen').doc(id).delete()
+    .then(function(){ if(!silent) toast('✓ Notiz gelöscht'); document.getElementById('dp-notiz-text').value=''; })
+    .catch(function(e){ if(!silent) alert('Fehler: '+e.message); });
+}
+function dpNotizDelete(id){
+  if(!confirm('Diese Notiz wirklich löschen?')) return;
+  dpNotizDeleteId(id, false);
+}
 function dpBLChange(){
   var f=dpGetFiliale();
   if(f)localStorage.setItem('sc_dp_bl_'+f.replace(/\s+/g,'_').toLowerCase(),document.getElementById('dp-bundesland').value);
