@@ -16,29 +16,12 @@
 // dasselbe Skript auf.
 require('dotenv').config();
 const { getDb, admin } = require('./firestore-client');
-const { callGemini, extractText } = require('./gemini-client');
-
-// Seit 06.12.2026 (Auftrag t.duong): Gemini API statt Anthropic API — rein
-// kostenbedingt (Gemini API hat im Gegensatz zu Anthropic einen echten
-// kostenlosen Nutzungsrahmen, für diese geringe Häufigkeit — ein paar kurze
-// Notizen pro Tag — dauerhaft ausreichend). Fachlich identisch: derselbe
-// Übersetzungs-Prompt, dieselbe natürliche (nicht wörtliche) Übersetzung.
-const API_KEY = process.env.GEMINI_API_KEY;
-const MODEL = process.env.GEMINI_TRANSLATE_MODEL || 'gemini-3.8-flash';
-
-async function translateToGerman(note) {
-  if (!note || !note.trim()) return '';
-  if (!API_KEY) return note; // ohne API-Key: Original stehen lassen, Manager übersetzt/bearbeitet selbst im Assistenten
-  const prompt = `Übersetze die folgende Mitarbeiter-Notiz zu einer Lieferproblem-Reklamation natürlich ins Deutsche (wie ein Muttersprachler es schreiben würde, nicht wörtlich). Antworte AUSSCHLIESSLICH mit der übersetzten Notiz, keine Erklärung, keine Anführungszeichen:\n\n${note}`;
-  try {
-    const data = await callGemini(MODEL, API_KEY, { contents: [{ parts: [{ text: prompt }] }] });
-    const text = extractText(data);
-    return (text || note).trim();
-  } catch (err) {
-    console.warn('  Übersetzung fehlgeschlagen, Original wird übernommen:', err.message);
-    return note;
-  }
-}
+// Seit 16.12.2026 (Auftrag t.duong): Google Cloud Translation API statt
+// Gemini — Gemini-Kontingent (20 Requests/Tag, kostenloser Tarif) war
+// regelmäßig schon mittags aufgebraucht, u.a. weil es sich mit
+// claude-vision.js (Foto-Erkennung) denselben Key/dasselbe Kontingent
+// teilt. Details siehe translate-client.js.
+const { translateToGerman } = require('./translate-client');
 
 async function main() {
   const db = getDb();
