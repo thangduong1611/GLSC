@@ -8145,24 +8145,105 @@ function tkRenderCalendar(){
         +'<div style="display:flex;flex-wrap:wrap">'+dots+'</div></div>';
     }).join('');
 }
+function tkTsMs(ts){
+  if(!ts) return 0;
+  return (typeof ts.toDate==='function')?ts.toDate().getTime():new Date(ts).getTime();
+}
+// Dauer = Cuối ca minus Đầu ca; nur wenn beide Fotos da sind (sonst lässt
+// sich die tatsächliche Anwesenheit nicht bestimmen - kein Rückschluss aus
+// nur einem Zeitpunkt).
+function tkDurationMs(d){
+  if(!d.open || !d.close) return null;
+  var openMs=tkTsMs(d.open.at), closeMs=tkTsMs(d.close.at);
+  if(!openMs || !closeMs) return null;
+  return Math.max(0, closeMs-openMs);
+}
+function tkFmtHours(ms){
+  var totalMin=Math.round(ms/60000);
+  var h=Math.floor(totalMin/60), m=totalMin%60;
+  return h+'h'+('0'+m).slice(-2);
+}
+// Summe der abgeschlossenen Schichten (beide Fotos vorhanden) im selben
+// Monat, von Tag 1 bis einschließlich uptoDateStr - Tage mit nur einem Foto
+// zählen nicht mit (keine verlässliche Dauer), erscheinen aber weiterhin
+// einzeln im Kalender als fehlend.
+function tkMonthlyTotalMs(empId, monthPrefix, uptoDateStr){
+  var total=0;
+  tkChecks.forEach(function(c){
+    if(c.d.marktNr!==tkActiveMarktNr || c.d.empId!==empId) return;
+    if(!c.d.date || c.d.date.slice(0,7)!==monthPrefix || c.d.date>uptoDateStr) return;
+    var dur=tkDurationMs(c.d);
+    if(dur!=null) total+=dur;
+  });
+  return total;
+}
+// Für den Fall "Mitarbeiter hat wirklich nur vergessen" (siehe Chat): der
+// Gebietsleiter darf KEIN Foto/keinen Zeitstempel nachträglich vortäuschen,
+// aber eine eigene Notiz an den fehlenden Slot hängen, damit "chưa có" nicht
+// für immer wie ein ungeklärter Verdacht stehen bleibt. Leeres Textfeld +
+// OK löscht eine bestehende Notiz wieder.
+function tkOpenNoteFor(docId, slot, dateStr){
+  var c=tkChecks.find(function(x){ return x.docId===docId; });
+  var currentNote=c && c.d[slot+'Note'];
+  var label=(slot==='open'?'Đầu ca':'Cuối ca');
+  var text=prompt('Giải thích vì sao thiếu ảnh "'+label+'" (chỉ quản lý thấy, không gửi cho nhân viên). Để trống + OK để xóa ghi chú:', (currentNote&&currentNote.text)||'');
+  if(text===null) return; // Abbrechen
+  text=text.trim();
+  if(!text && !currentNote) return; // nichts zu tun
+  var field={};
+  field[slot+'Note'] = text
+    ? { text: text, by: (firebase.auth().currentUser&&firebase.auth().currentUser.email)||'?', at: new Date().toISOString() }
+    : firebase.firestore.FieldValue.delete();
+  fbDb.collection('theke_checks').doc(docId).update(field).then(function(){
+    if(c){ if(text) c.d[slot+'Note']=field[slot+'Note']; else delete c.d[slot+'Note']; }
+    toast(text ? '✓ Đã lưu ghi chú' : '✓ Đã xóa ghi chú');
+    tkSelectDay(dateStr);
+  }).catch(function(e){ alert('Lỗi: '+e.message); });
+}
 function tkSelectDay(dateStr){
   var entries=tkChecks.filter(function(c){ return c.d.marktNr===tkActiveMarktNr && c.d.date===dateStr; });
   var box=document.getElementById('tk-detail'); if(!box) return;
   if(!entries.length){ box.innerHTML='<div style="font-size:13px;color:var(--mut)">Không có ảnh nào ngày '+dateStr+'.</div>'; return; }
+  var todayStr=tkDateStr(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
   var html='<div style="font-size:13px;font-weight:600;margin-bottom:10px">'+dateStr+'</div>';
   entries.forEach(function(c){
     var d=c.d;
     html+='<div style="padding:8px 0;border-top:1px solid var(--brd)">';
     html+='<div style="font-size:13px;font-weight:600;margin-bottom:6px">'+(d.empName||'?')+'</div>';
-    html+='<div style="display:flex;gap:16px;flex-wrap:wrap">';
+    html+='<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start">';
     ['open','close'].forEach(function(slot){
       var s=d[slot];
-      html+='<div style="font-size:12px">'
-        +'<div style="color:var(--mut);margin-bottom:4px">'+(slot==='open'?'Đầu ca':'Cuối ca')+'</div>'
-        +(s ? '<img src="'+s.url+'" style="width:64px;height:64px;object-fit:cover;border-radius:6px;border:1px solid var(--brd);cursor:pointer" onclick="weOpenImg(\''+s.url+'\',\''+(d.empName||'').replace(/\'/g,"\\'")+' - '+(slot==='open'?'Đầu ca':'Cuối ca')+'\')"><div style="color:var(--grn);font-weight:600;margin-top:4px">'+tkFmtTime(s.at)+'</div>'
-            : '<div style="color:var(--red)">chưa có</div>')
-        +'</div>';
+      var note=d[slot+'Note'];
+      html+='<div style="font-size:12px;max-width:160px">'
+        +'<div style="color:var(--mut);margin-bottom:4px">'+(slot==='open'?'Đầu ca':'Cuối ca')+'</div>';
+      if(s){
+        html+='<img src="'+s.url+'" style="width:64px;height:64px;object-fit:cover;border-radius:6px;border:1px solid var(--brd);cursor:pointer" onclick="weOpenImg(\''+s.url+'\',\''+(d.empName||'').replace(/\'/g,"\\'")+' - '+(slot==='open'?'Đầu ca':'Cuối ca')+'\')"><div style="color:var(--grn);font-weight:600;margin-top:4px">'+tkFmtTime(s.at)+'</div>';
+      } else if(note){
+        // Erklärt, aber NICHT nachträglich fotografiert - bewusst kein
+        // echtes Foto/Zeitstempel vorgetäuscht, nur eine sichtbare Notiz
+        // für den Gebietsleiter selbst (siehe Chat: "cách 2").
+        html+='<div style="color:var(--mut)">✓ Đã giải thích</div>'
+          +'<div style="font-size:11px;margin-top:2px;word-break:break-word">'+(note.text||'').replace(/</g,'&lt;')+'</div>'
+          +'<div style="font-size:10px;color:var(--mut);margin-top:2px">'+(note.by||'')+'</div>'
+          +'<a href="javascript:void(0)" style="font-size:11px" onclick="tkOpenNoteFor(\''+c.docId+'\',\''+slot+'\',\''+dateStr+'\')">✎ Sửa</a>';
+      } else {
+        html+='<div style="color:var(--red)">chưa có</div>'
+          +'<a href="javascript:void(0)" style="font-size:11px" onclick="tkOpenNoteFor(\''+c.docId+'\',\''+slot+'\',\''+dateStr+'\')">+ Ghi chú</a>';
+      }
+      html+='</div>';
     });
+    var todayMs=tkDurationMs(d);
+    var monthMs=tkMonthlyTotalMs(d.empId, dateStr.slice(0,7), dateStr);
+    html+='<div style="font-size:12px;margin-left:auto;text-align:right;padding-left:12px">';
+    if(todayMs!=null){
+      html+='<div style="color:var(--mut)">Có mặt hôm nay</div><div style="font-weight:700;font-size:15px">'+tkFmtHours(todayMs)+'</div>';
+    } else if(d.open && !d.close && dateStr===todayStr){
+      html+='<div style="color:var(--mut)">Đang trong ca (~'+tkFmtHours(Date.now()-tkTsMs(d.open.at))+')</div>';
+    } else {
+      html+='<div style="color:var(--mut)">Thiếu ảnh để tính giờ</div>';
+    }
+    html+='<div style="color:var(--mut);margin-top:6px">Tổng từ đầu tháng<br><b>'+tkFmtHours(monthMs)+'</b></div>';
+    html+='</div>';
     html+='</div></div>';
   });
   box.innerHTML=html;

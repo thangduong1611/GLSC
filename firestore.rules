@@ -467,9 +467,16 @@ service cloud.firestore {
       // .get(key, null) statt .open/.close direkt (wie docRegion() oben) —
       // ein direkter Feldzugriff auf einen (noch) fehlenden Schlüssel wird
       // in Firestore-Regeln sonst zum Auswertungsfehler, nicht zu null.
-      allow update: if isOwnEmp(resource.data.empId) &&
+      // Zweiter update-Zweig: der Gebietsleiter darf eine Erklärungs-Notiz an
+      // einen fehlenden Slot hängen (z.B. "Mitarbeiter hat wirklich nur
+      // vergessen"), aber NIE open/close selbst anfassen - das würde ein
+      // Foto/einen Zeitstempel vortäuschen, den es nie gab (gleiches Muster
+      // wie schwan_matches/confirmedSelection oben).
+      allow update: if (isOwnEmp(resource.data.empId) &&
         ((resource.data.get('open', null) == null && request.resource.data.get('open', null) != null && request.resource.data.get('close', null) == resource.data.get('close', null)) ||
-         (resource.data.get('close', null) == null && request.resource.data.get('close', null) != null && request.resource.data.get('open', null) == resource.data.get('open', null)));
+         (resource.data.get('close', null) == null && request.resource.data.get('close', null) != null && request.resource.data.get('open', null) == resource.data.get('open', null))))
+        || (isManagerForRegion(docRegion(resource.data))
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['openNote','closeNote']));
       allow delete: if isManagerForRegion(docRegion(resource.data));
     }
     // Login/Logout-Protokoll — Grundlage für den "Nghi ngờ gian lận"-Hinweis
