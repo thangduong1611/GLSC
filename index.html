@@ -308,6 +308,9 @@ window.onerror=function(msg,src,line){
     <button class="app-ico" onclick="sw('we',this)">
       <span class="ico-e">🚚</span><span class="ico-l">Waren&shy;eingang</span>
     </button>
+    <button class="app-ico" onclick="sw('tk',this)">
+      <span class="ico-e">📸</span><span class="ico-l">Theke-Check</span>
+    </button>
     <button class="app-ico" onclick="sw('ug',this)">
       <span class="ico-e">🔄</span><span class="ico-l">Umlagerung</span>
     </button>
@@ -460,10 +463,36 @@ window.onerror=function(msg,src,line){
     <div id="cyg-list" style="margin-top:10px"></div>
   </div>
 
-  <!-- Theke-Check: tägliche Fotos bei Schichtbeginn/-ende (ersetzt WhatsApp),
-       siehe mitarbeiter.html. Kalender zeigt nur Metadaten (Zeitstempel,
-       wer) pro Tag - die Fotos selbst (Cloud Storage, nicht Firestore)
-       werden erst geladen, wenn ein Tag angeklickt wird. -->
+  <!-- Thu gọn (Auftrag t.duong 16.12.2026): Mitarbeiter-Formular dafür ist seit
+       03.12.2026 deaktiviert, kommen also keine neuen Meldungen mehr rein —
+       Karte bleibt für alte/historische Einträge erreichbar, aber eingeklappt,
+       damit sie keinen Platz/Aufmerksamkeit mehr beansprucht. -->
+  <div class="card card-collapsed">
+    <div class="card-title card-toggle" onclick="cardCollapseToggle(this)"><span class="card-caret">▸</span>🚚 Wareneingang-Reklamationen <span class="badge badge-red" id="we-live-count">0</span></div>
+    <div class="info">Zeitweise nicht genutzt (Mitarbeiter melden Lieferprobleme nur noch über die Cygnologic-Reklamation oben). Zeigt weiterhin alte/historische Meldungen. Bei jeder Meldung: <strong>📋 Text kopieren</strong> + <strong>⬇️ Fotos</strong> herunterladen, dann bei <a href="https://cms.schwan-asiafood.de/complaints" target="_blank" rel="noopener">cms.schwan-asiafood.de/complaints</a> einfügen und selbst absenden.</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
+      <select id="we-filter-fil" onchange="weRenderAdmin()" style="flex:1;min-width:160px"><option value="">Alle Filialen</option></select>
+      <select id="we-filter-status" onchange="weRenderAdmin()" style="flex:1;min-width:160px">
+        <option value="">Alle Status</option>
+        <option value="offen">Offen</option>
+        <option value="gemeldet">Gemeldet</option>
+        <option value="erledigt">Erledigt</option>
+      </select>
+    </div>
+    <div id="we-live-status" style="font-size:13px;margin-bottom:8px;font-weight:600;display:none"></div>
+    <div id="we-live-list"></div>
+  </div>
+</div>
+
+<!-- ===== THEKE-CHECK (tägliche Fotos bei Schichtbeginn/-ende, ersetzt
+     WhatsApp, siehe mitarbeiter.html). Eigener Tab statt in "we" eingehängt
+     (Auftrag t.duong 17.12.2026) - inhaltlich hat es nichts mit
+     Wareneingang zu tun, war nur aus Wiederverwendung der dortigen
+     Lazy-Tab-Infrastruktur dort gelandet. -->
+<div id="panel-tk" class="panel">
+  <!-- Kalender zeigt nur Metadaten (Zeitstempel, wer) pro Tag - die Fotos
+       selbst (Cloud Storage, nicht Firestore) werden erst geladen, wenn
+       ein Tag angeklickt wird. -->
   <div class="card">
     <div class="card-title">📸 Theke-Kalender</div>
     <div class="info">Tägliche Fotos der Theke bei Schichtbeginn/-ende, pro Mitarbeiter. Ein Klick auf einen Tag zeigt die Fotos und Uhrzeiten dieses Tages.</div>
@@ -488,25 +517,6 @@ window.onerror=function(msg,src,line){
     <div class="card-title">⚠️ Nghi ngờ gian lận <span class="badge badge-red" id="tk-flags-badge" style="display:none">0</span></div>
     <div class="info">Chỉ hiện ở đây khi hệ thống phát hiện điều bất thường (thiết bị mới ngay sau khi đồng nghiệp đăng xuất, ảnh trùng lặp, hoặc thiếu hẳn ảnh cả ngày) - không chặn gì cả, bạn tự quyết định bước tiếp theo.</div>
     <div id="tk-flags-list"></div>
-  </div>
-  <!-- Thu gọn (Auftrag t.duong 16.12.2026): Mitarbeiter-Formular dafür ist seit
-       03.12.2026 deaktiviert, kommen also keine neuen Meldungen mehr rein —
-       Karte bleibt für alte/historische Einträge erreichbar, aber eingeklappt,
-       damit sie keinen Platz/Aufmerksamkeit mehr beansprucht. -->
-  <div class="card card-collapsed">
-    <div class="card-title card-toggle" onclick="cardCollapseToggle(this)"><span class="card-caret">▸</span>🚚 Wareneingang-Reklamationen <span class="badge badge-red" id="we-live-count">0</span></div>
-    <div class="info">Zeitweise nicht genutzt (Mitarbeiter melden Lieferprobleme nur noch über die Cygnologic-Reklamation oben). Zeigt weiterhin alte/historische Meldungen. Bei jeder Meldung: <strong>📋 Text kopieren</strong> + <strong>⬇️ Fotos</strong> herunterladen, dann bei <a href="https://cms.schwan-asiafood.de/complaints" target="_blank" rel="noopener">cms.schwan-asiafood.de/complaints</a> einfügen und selbst absenden.</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
-      <select id="we-filter-fil" onchange="weRenderAdmin()" style="flex:1;min-width:160px"><option value="">Alle Filialen</option></select>
-      <select id="we-filter-status" onchange="weRenderAdmin()" style="flex:1;min-width:160px">
-        <option value="">Alle Status</option>
-        <option value="offen">Offen</option>
-        <option value="gemeldet">Gemeldet</option>
-        <option value="erledigt">Erledigt</option>
-      </select>
-    </div>
-    <div id="we-live-status" style="font-size:13px;margin-bottom:8px;font-weight:600;display:none"></div>
-    <div id="we-live-list"></div>
   </div>
 </div>
 
@@ -1758,8 +1768,8 @@ var __lazyTabLoaders = {
   we: function(){
     weStartListener();
     if(typeof cygBindRegion==='function') cygBindRegion();
-    if(typeof tkBindRegion==='function') tkBindRegion();
   },
+  tk: function(){ if(typeof tkBindRegion==='function') tkBindRegion(); },
   ug: function(){ ugStartListener(); },
   inspektion: function(){ isStartListener(); },
   av: function(){ avStartListener(); }
