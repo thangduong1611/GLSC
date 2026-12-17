@@ -248,7 +248,7 @@ window.onerror=function(msg,src,line){
 <div id="app" style="display:none">
 <header>
   <div>
-    <div class="logo">🍣 Mein Dienstplan</div>
+    <div class="logo">🍣 My Sushi App</div>
     <div class="sub" id="hdr-sub">—</div>
   </div>
   <div style="display:flex;gap:8px;align-items:center">
@@ -272,7 +272,8 @@ window.onerror=function(msg,src,line){
 
 <div class="nav-wrap">
   <div class="nav-grid">
-    <button class="app-ico active" id="ico-dp" onclick="maNav('dp')"><span class="ico-e">📅</span><span class="ico-l" data-i18n="nav_dp">Dienstplan</span></button>
+    <button class="app-ico active" id="ico-tk" onclick="maNav('tk')"><span class="ico-e">📸</span><span class="ico-l" data-i18n="nav_tk">Theke-Check</span></button>
+    <button class="app-ico" id="ico-dp" onclick="maNav('dp')"><span class="ico-e">📅</span><span class="ico-l" data-i18n="nav_dp">Dienstplan</span></button>
     <button class="app-ico" id="ico-ul" onclick="maNav('ul')"><span class="nw-dot" id="ul-dot" style="display:none"></span><span class="ico-e">🌴</span><span class="ico-l" data-i18n="nav_ul">Urlaub</span></button>
     <button class="app-ico" id="ico-kr" onclick="maNav('kr')"><span class="ico-e">🏥</span><span class="ico-l" data-i18n="nav_kr">Krankmeldung</span></button>
     <button class="app-ico" id="ico-av" onclick="maNav('av')"><span class="nw-dot" id="av-dot" style="display:none"></span><span class="ico-e">📝</span><span class="ico-l" data-i18n="nav_av">Vertrag</span></button>
@@ -290,8 +291,20 @@ window.onerror=function(msg,src,line){
 
 <div class="wrap">
 
+  <!-- ── THEKE-CHECK (zuerst, wird jede Schicht als erstes gebraucht) ── -->
+  <div class="panel active" id="p-tk">
+    <div class="card">
+      <div class="card-title" data-i18n="tk_title">📸 Theke-Check</div>
+      <div class="info" data-i18n="tk_info"></div>
+      <div class="row2">
+        <div><label data-i18n="tk_lbl_open">Schichtbeginn</label><div id="tk-slot-open"></div></div>
+        <div><label data-i18n="tk_lbl_close">Schichtende</label><div id="tk-slot-close"></div></div>
+      </div>
+    </div>
+  </div>
+
   <!-- ── DIENSTPLAN ── -->
-  <div class="panel active" id="p-dp">
+  <div class="panel" id="p-dp">
     <div class="card">
       <div class="card-title" data-i18n="dp_title">📅 Mein Dienstplan</div>
       <div class="info" data-i18n="dp_pause_notice" style="margin-bottom:8px"></div>
@@ -577,14 +590,6 @@ window.onerror=function(msg,src,line){
         <div class="btn-row">
           <button class="btn btn-grn" id="cyg-submit-btn" onclick="cygSubmit()" data-i18n="cyg_btn_submit">📤 Reklamation melden</button>
         </div>
-      </div>
-    </div>
-    <div class="card">
-      <div class="card-title" data-i18n="tk_title">📸 Theke-Check</div>
-      <div class="info" data-i18n="tk_info"></div>
-      <div class="row2">
-        <div><label data-i18n="tk_lbl_open">Schichtbeginn</label><div id="tk-slot-open"></div></div>
-        <div><label data-i18n="tk_lbl_close">Schichtende</label><div id="tk-slot-close"></div></div>
       </div>
     </div>
   </div>
@@ -2833,7 +2838,7 @@ de:{_name:'Deutsch',
  cyg_btn_submit:'📤 Reklamation melden',cyg_need_auftrag:'Bitte zuerst einen Auftrag wählen.',cyg_need_artikel:'Bitte mindestens einen Artikel hinzufügen.',
  cyg_need_menge:'Bitte bei jedem Artikel die Menge angeben.',cyg_need_grund:'Bitte bei jedem Artikel den Grund wählen.',cyg_need_foto:'Bitte bei jedem Artikel Produktfoto UND Lieferschein-Foto hochladen.',
  cyg_max_items:'Maximal 3 Artikel pro Meldung – bitte weitere Probleme separat melden.',cyg_sent:'✓ Reklamation gemeldet – dein Gebietsleiter prüft sie.',cyg_fail:'Fehler: ',
- tk_title:'📸 Theke-Check',tk_info:'Jeden Tag bei Schichtbeginn und -ende ein Foto der Theke aufnehmen – ersetzt die bisherigen WhatsApp-Fotos. Kamera direkt öffnen, vorher ansehen, bei Bedarf neu aufnehmen – erst nach „Senden" ist das Foto für diesen Zeitpunkt fest.',
+ nav_tk:'Theke-Check', tk_title:'📸 Theke-Check',tk_info:'Jeden Tag bei Schichtbeginn und -ende ein Foto der Theke aufnehmen – ersetzt die bisherigen WhatsApp-Fotos. Kamera direkt öffnen, vorher ansehen, bei Bedarf neu aufnehmen – erst nach „Senden" ist das Foto für diesen Zeitpunkt fest.',
  tk_lbl_open:'Schichtbeginn',tk_lbl_close:'Schichtende',tk_shoot:'Foto aufnehmen',tk_retake:'Neu aufnehmen',tk_send:'Senden',tk_locked:'Gesendet, keine Änderung mehr möglich',tk_fail:'Fehler: ',
  nav_ug:'Umlagerung',ug_title:'🔄 Umlagerung',
  ug_info:'Hast du Ware informell aus einer anderen Filiale mitgenommen (z.B. weil dort etwas fehlte)? Bitte hier melden, damit nichts vergessen wird — dein Gebietsleiter überträgt es monatlich in die Umlagerungsliste.',
@@ -2990,7 +2995,7 @@ vi:{_name:'Tiếng Việt',
  cyg_btn_submit:'📤 Gửi báo lỗi',cyg_need_auftrag:'Vui lòng chọn đơn hàng trước.',cyg_need_artikel:'Vui lòng thêm ít nhất một mặt hàng.',
  cyg_need_menge:'Vui lòng nhập số lượng cho mỗi mặt hàng.',cyg_need_grund:'Vui lòng chọn lý do cho mỗi mặt hàng.',cyg_need_foto:'Vui lòng tải lên đủ ảnh sản phẩm VÀ ảnh Lieferschein cho mỗi mặt hàng.',
  cyg_max_items:'Tối đa 3 mặt hàng/báo cáo – vui lòng báo riêng cho các lỗi khác.',cyg_sent:'✓ Đã gửi báo lỗi – Gebietsleiter sẽ kiểm tra.',cyg_fail:'Lỗi: ',
- tk_title:'📸 Theke-Check',tk_info:'Mỗi ngày chụp 1 ảnh quầy (Theke) lúc đầu ca và 1 ảnh lúc cuối ca – thay cho ảnh gửi qua WhatsApp trước đây. Mở thẳng camera, xem lại trước, chụp lại nếu muốn – chỉ khi bấm "Gửi" ảnh mới được chốt, không sửa lại được nữa.',
+ nav_tk:'Theke-Check', tk_title:'📸 Theke-Check',tk_info:'Mỗi ngày chụp 1 ảnh quầy (Theke) lúc đầu ca và 1 ảnh lúc cuối ca – thay cho ảnh gửi qua WhatsApp trước đây. Mở thẳng camera, xem lại trước, chụp lại nếu muốn – chỉ khi bấm "Gửi" ảnh mới được chốt, không sửa lại được nữa.',
  tk_lbl_open:'Đầu ca',tk_lbl_close:'Cuối ca',tk_shoot:'Chụp ảnh',tk_retake:'Chụp lại',tk_send:'Gửi',tk_locked:'Đã gửi, không sửa lại được nữa',tk_fail:'Lỗi: ',
  nav_ug:'Chuyển hàng',ug_title:'🔄 Chuyển hàng giữa tiệm',
  nav_is:'Kiểm tra',is_title:'🔍 Ảnh kiểm tra (Inspektion)',is_info:'Tải ảnh cho đợt kiểm tra (Mitti/SafetyCulture) ngay tại đây - Gebietsleiter sẽ nhập vào bên đó sau. Ảnh chụp cùng ngày sẽ tự gộp vào cùng 1 đợt.',
@@ -3147,7 +3152,7 @@ en:{_name:'English',
  cyg_btn_submit:'📤 Submit complaint',cyg_need_auftrag:'Please select an order first.',cyg_need_artikel:'Please add at least one item.',
  cyg_need_menge:'Please enter a quantity for every item.',cyg_need_grund:'Please select a reason for every item.',cyg_need_foto:'Please upload both the product photo AND the Lieferschein photo for every item.',
  cyg_max_items:'Maximum 3 items per report – please report other problems separately.',cyg_sent:'✓ Complaint submitted – your area manager will review it.',cyg_fail:'Error: ',
- tk_title:'📸 Counter check',tk_info:'Take one photo of the counter at the start and one at the end of every shift – replaces the previous WhatsApp photos. Opens the camera directly, lets you review it first, and allows retaking – only after "Send" is the photo for that time locked in.',
+ nav_tk:'Theke-Check', tk_title:'📸 Counter check',tk_info:'Take one photo of the counter at the start and one at the end of every shift – replaces the previous WhatsApp photos. Opens the camera directly, lets you review it first, and allows retaking – only after "Send" is the photo for that time locked in.',
  tk_lbl_open:'Shift start',tk_lbl_close:'Shift end',tk_shoot:'Take photo',tk_retake:'Retake',tk_send:'Send',tk_locked:'Sent, can no longer be changed',tk_fail:'Error: ',
  nav_ug:'Stock Transfer',ug_title:'🔄 Stock Transfer',
  nav_is:'Inspection',is_title:'🔍 Inspection photos',is_info:'Upload photos for the next inspection (Mitti/SafetyCulture) right here — your area manager enters them over there afterwards. Photos from the same day are grouped together automatically.',
@@ -3304,7 +3309,7 @@ th:{_name:'ไทย',
  cyg_btn_submit:'📤 ส่งการแจ้งปัญหา',cyg_need_auftrag:'กรุณาเลือกคำสั่งซื้อก่อน',cyg_need_artikel:'กรุณาเพิ่มสินค้าอย่างน้อย 1 รายการ',
  cyg_need_menge:'กรุณากรอกจำนวนสำหรับสินค้าทุกรายการ',cyg_need_grund:'กรุณาเลือกเหตุผลสำหรับสินค้าทุกรายการ',cyg_need_foto:'กรุณาอัปโหลดทั้งรูปสินค้าและรูปใบส่งของ (Lieferschein) ให้ครบสำหรับสินค้าทุกรายการ',
  cyg_max_items:'สูงสุด 3 รายการต่อการแจ้ง – ปัญหาอื่นกรุณาแจ้งแยก',cyg_sent:'✓ ส่งการแจ้งปัญหาแล้ว – ผู้จัดการพื้นที่จะตรวจสอบ',cyg_fail:'ข้อผิดพลาด: ',
- tk_title:'📸 เช็คเคาน์เตอร์',tk_info:'ถ่ายรูปเคาน์เตอร์ 1 รูปตอนเริ่มกะและ 1 รูปตอนจบกะทุกวัน – แทนที่รูปที่เคยส่งทาง WhatsApp เปิดกล้องโดยตรง ดูตัวอย่างก่อนได้ ถ่ายใหม่ได้ – เมื่อกด "ส่ง" แล้วเท่านั้นที่รูปจะถูกล็อก แก้ไขไม่ได้อีก',
+ nav_tk:'Theke-Check', tk_title:'📸 เช็คเคาน์เตอร์',tk_info:'ถ่ายรูปเคาน์เตอร์ 1 รูปตอนเริ่มกะและ 1 รูปตอนจบกะทุกวัน – แทนที่รูปที่เคยส่งทาง WhatsApp เปิดกล้องโดยตรง ดูตัวอย่างก่อนได้ ถ่ายใหม่ได้ – เมื่อกด "ส่ง" แล้วเท่านั้นที่รูปจะถูกล็อก แก้ไขไม่ได้อีก',
  tk_lbl_open:'เริ่มกะ',tk_lbl_close:'จบกะ',tk_shoot:'ถ่ายรูป',tk_retake:'ถ่ายใหม่',tk_send:'ส่ง',tk_locked:'ส่งแล้ว แก้ไขไม่ได้อีก',tk_fail:'ข้อผิดพลาด: ',
  nav_ug:'โอนย้ายสินค้า',ug_title:'🔄 โอนย้ายสินค้าระหว่างสาขา',
  nav_is:'ตรวจสอบ',is_title:'🔍 รูปถ่ายตรวจสอบ',is_info:'อัปโหลดรูปถ่ายสำหรับการตรวจสอบครั้งถัดไป (Mitti/SafetyCulture) ได้ที่นี่เลย - Gebietsleiter จะนำไปกรอกในระบบนั้นภายหลัง รูปที่ถ่ายวันเดียวกันจะถูกรวมเข้าด้วยกันอัตโนมัติ',
@@ -3461,7 +3466,7 @@ zh:{_name:'中文',
  cyg_btn_submit:'📤 提交反馈',cyg_need_auftrag:'请先选择订单。',cyg_need_artikel:'请至少添加一个商品。',
  cyg_need_menge:'请为每个商品填写数量。',cyg_need_grund:'请为每个商品选择原因。',cyg_need_foto:'请为每个商品上传商品照片和送货单(Lieferschein)照片。',
  cyg_max_items:'每次反馈最多3个商品 – 其他问题请单独反馈。',cyg_sent:'✓ 反馈已提交 – 区域经理会审核。',cyg_fail:'错误:',
- tk_title:'📸 柜台检查',tk_info:'每天在班次开始和结束时各拍一张柜台照片 – 取代以前通过WhatsApp发送的照片。直接打开相机,拍完可以先预览,需要的话可以重拍 – 只有点击"发送"后,这张照片才会被锁定,无法再更改。',
+ nav_tk:'Theke-Check', tk_title:'📸 柜台检查',tk_info:'每天在班次开始和结束时各拍一张柜台照片 – 取代以前通过WhatsApp发送的照片。直接打开相机,拍完可以先预览,需要的话可以重拍 – 只有点击"发送"后,这张照片才会被锁定,无法再更改。',
  tk_lbl_open:'上班时',tk_lbl_close:'下班时',tk_shoot:'拍照',tk_retake:'重拍',tk_send:'发送',tk_locked:'已发送,无法再更改',tk_fail:'错误:',
  nav_ug:'调货',ug_title:'🔄 门店间调货',
  nav_is:'检查',is_title:'🔍 检查照片',is_info:'在这里直接上传下次检查（Mitti/SafetyCulture）用的照片 - 区域经理之后会录入到那边系统。同一天拍的照片会自动归为一组。',
@@ -3868,7 +3873,7 @@ function maShowApp(sess){
   var now=new Date();
   document.getElementById('dp-month').value=now.getFullYear()+'-'+('0'+(now.getMonth()+1)).slice(-2);
   maCalY=now.getFullYear();maCalM=now.getMonth();
-  maNav('dp');
+  maNav('tk');
   maRenderDP();maRenderCal();maRenderUlList();
   maInitSig();
   // Firebase realtime (falls konfiguriert)
@@ -3878,6 +3883,11 @@ function maShowApp(sess){
       // WICHTIG: Nach erfolgreichem Firebase-Login die Ansichten EINMAL neu rendern.
       // Beim ersten maShowApp() war fbReady noch false → Dienstplan blieb auf
       // "noch nicht veröffentlicht" stehen, bis der Nutzer den Monat manuell wechselte.
+      // Theke-Check ist jetzt der Start-Tab (als erstes sichtbar, noch bevor
+      // fbReady true wird) - aus demselben Grund hier ebenfalls neu rendern,
+      // sonst zeigt er kurz "noch kein Foto" für einen Slot, der eigentlich
+      // schon gesendet wurde.
+      tkOnShow();
       maRenderDP(); maRenderCal(); maRenderUlList();
       if(typeof maStartFbPush==='function') maStartFbPush(sess);
       slInit(sess);
@@ -3894,12 +3904,13 @@ function maShowApp(sess){
   }
 }
 function maNav(t){
-  ['dp','ul','kr','bl','av','nw','sl','im','iv','we','ug','is'].forEach(function(x){
+  ['tk','dp','ul','kr','bl','av','nw','sl','im','iv','we','ug','is'].forEach(function(x){
     var p=document.getElementById('p-'+x);
     var ic=document.getElementById('ico-'+x);
     if(p) p.classList.toggle('active',x===t);
     if(ic) ic.classList.toggle('active',x===t);
   });
+  if(t==='tk'){tkOnShow();}
   if(t==='dp'){maRefreshProfile();}
   if(t==='ul'){maRenderCal();maRenderUlList();weloLoadSelf();maLoadWeloUrlaubOverlay();ulhrRender();}
   if(t==='kr'){krRender();}
@@ -3909,7 +3920,7 @@ function maNav(t){
   if(t==='sl'){slLoadPlan();}
   if(t==='im'){imOnShow();}
   if(t==='iv'){ivRender();}
-  if(t==='we'){weRenderItems();weUpdateBudget();cygOnShow();tkOnShow();}
+  if(t==='we'){weRenderItems();weUpdateBudget();cygOnShow();}
   if(t==='ug'){ugOnShow();}
   if(t==='is'){isRender();}
 }
