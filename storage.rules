@@ -1,0 +1,22 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Theke-Check-Fotos (Schichtbeginn/-ende) — ein Objekt pro Mitarbeiter,
+    // Tag und Slot. Der Dateiname ist an request.auth.token.pid gebunden
+    // (gleicher Custom-Token-Claim wie in firestore.rules), damit ein
+    // Mitarbeiter nur in seinen EIGENEN Pfad schreiben kann, nie für einen
+    // Kollegen. "update"/"delete" bewusst gesperrt — ein einmal
+    // hochgeladenes Foto lässt sich nicht mehr überschreiben (siehe
+    // theke_checks-Regel in firestore.rules für dieselbe Sperre auf der
+    // Firestore-Seite).
+    match /theke_photos/{marktNr}/{date}/{filename} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+        && request.auth.token.pid != null
+        && (filename == request.auth.token.pid + '_open.jpg' || filename == request.auth.token.pid + '_close.jpg')
+        && request.resource.size < 2 * 1024 * 1024
+        && request.resource.contentType == 'image/jpeg';
+      allow update, delete: if false;
+    }
+  }
+}

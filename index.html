@@ -459,6 +459,36 @@ window.onerror=function(msg,src,line){
     <div id="cyg-stat" style="font-size:12px;margin-top:8px;color:var(--mut)"></div>
     <div id="cyg-list" style="margin-top:10px"></div>
   </div>
+
+  <!-- Theke-Check: tägliche Fotos bei Schichtbeginn/-ende (ersetzt WhatsApp),
+       siehe mitarbeiter.html. Kalender zeigt nur Metadaten (Zeitstempel,
+       wer) pro Tag - die Fotos selbst (Cloud Storage, nicht Firestore)
+       werden erst geladen, wenn ein Tag angeklickt wird. -->
+  <div class="card">
+    <div class="card-title">📸 Theke-Kalender</div>
+    <div class="info">Tägliche Fotos der Theke bei Schichtbeginn/-ende, pro Mitarbeiter. Ein Klick auf einen Tag zeigt die Fotos und Uhrzeiten dieses Tages.</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px">
+      <select id="tk-filiale" onchange="tkSelectFiliale()" style="flex:1;min-width:200px"></select>
+      <div style="display:flex;align-items:center;gap:8px">
+        <button class="btn" onclick="tkMonthNav(-1)">◂</button>
+        <span id="tk-month-label" style="font-size:12.5px;font-weight:600;min-width:90px;text-align:center;display:inline-block"></span>
+        <button class="btn" onclick="tkMonthNav(1)">▸</button>
+      </div>
+    </div>
+    <div id="tk-grid" style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px"></div>
+    <div style="display:flex;gap:14px;font-size:11px;color:var(--mut);margin-top:10px;flex-wrap:wrap">
+      <span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--grn);margin-right:4px"></span>vollständig</span>
+      <span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--blu);margin-right:4px"></span>läuft noch</span>
+      <span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--red);margin-right:4px"></span>fehlt</span>
+    </div>
+    <div id="tk-detail" style="margin-top:14px;border-top:1px solid var(--brd);padding-top:12px"></div>
+  </div>
+
+  <div class="card" id="tk-flags-card">
+    <div class="card-title">⚠️ Nghi ngờ gian lận <span class="badge badge-red" id="tk-flags-badge" style="display:none">0</span></div>
+    <div class="info">Chỉ hiện ở đây khi hệ thống phát hiện điều bất thường (thiết bị mới ngay sau khi đồng nghiệp đăng xuất, ảnh trùng lặp, hoặc thiếu hẳn ảnh cả ngày) - không chặn gì cả, bạn tự quyết định bước tiếp theo.</div>
+    <div id="tk-flags-list"></div>
+  </div>
   <!-- Thu gọn (Auftrag t.duong 16.12.2026): Mitarbeiter-Formular dafür ist seit
        03.12.2026 deaktiviert, kommen also keine neuen Meldungen mehr rein —
        Karte bleibt für alte/historische Einträge erreichbar, aber eingeklappt,
@@ -1728,6 +1758,7 @@ var __lazyTabLoaders = {
   we: function(){
     weStartListener();
     if(typeof cygBindRegion==='function') cygBindRegion();
+    if(typeof tkBindRegion==='function') tkBindRegion();
   },
   ug: function(){ ugStartListener(); },
   inspektion: function(){ isStartListener(); },
@@ -6702,6 +6733,7 @@ function filialenSyncListener(){
     if(typeof filMetaRender==='function') filMetaRender();
     if(typeof stdPopulateFilialeSelect==='function') stdPopulateFilialeSelect();
     if(typeof nwPopulateFilSelect==='function') nwPopulateFilSelect();
+    if(typeof tkPopulateFilSelect==='function'){ tkPopulateFilSelect(); if(typeof tkRenderCalendar==='function') tkRenderCalendar(); }
   }, function(err){ console.warn('FB filialen_meta sync', err); });
 }
 // Empfänger-Auswahl für Mitteilungen: eigene Filiale-Namen der aktiven Region
@@ -7999,6 +8031,224 @@ function cygManagerSubmit(id, dupIdsStr){
       delete cygSubmitting[id]; cygRender();
       toast('⚠️ Fehler: '+e.message, true);
     });
+}
+
+/* ════════════════════════════════════════════════
+   THEKE-CHECK (tägliche Fotos bei Schichtbeginn/-ende,
+   ersetzt WhatsApp) + "Nghi ngờ gian lận"-Hinweise
+   ════════════════════════════════════════════════ */
+var tkChecks=[], tkUnsub=null;
+var tkLoginEvents=[], tkLoginUnsub=null;
+var tkActiveMarktNr=null;
+var tkMonthY=null, tkMonthM=null; // 0-indexiert wie Date.getMonth()
+
+function tkPopulateFilSelect(){
+  var sel=document.getElementById('tk-filiale'); if(!sel) return;
+  var prev=sel.value||tkActiveMarktNr;
+  var meta=filMetaLoad();
+  var nrs=Object.keys(meta).filter(function(nr){return meta[nr].name;})
+    .sort(function(a,b){return (meta[a].name||'').localeCompare(meta[b].name||'');});
+  sel.innerHTML=nrs.map(function(nr){return '<option value="'+nr+'">'+(meta[nr].name||'').replace(/</g,'&lt;')+'</option>';}).join('');
+  if(nrs.indexOf(prev)>=0) sel.value=prev; else if(nrs.length) sel.value=nrs[0];
+  tkActiveMarktNr=sel.value||null;
+}
+function tkSelectFiliale(){
+  tkActiveMarktNr=(document.getElementById('tk-filiale')||{}).value||null;
+  document.getElementById('tk-detail').innerHTML='';
+  tkRenderCalendar();
+}
+function tkBindRegion(){
+  if(tkUnsub){ try{tkUnsub();}catch(e){} tkUnsub=null; }
+  if(tkLoginUnsub){ try{tkLoginUnsub();}catch(e){} tkLoginUnsub=null; }
+  tkChecks=[]; tkLoginEvents=[];
+  var now=new Date(); tkMonthY=now.getFullYear(); tkMonthM=now.getMonth();
+  tkPopulateFilSelect();
+  if(!fbReady||!fbDb||!activeRegion){ tkRenderCalendar(); tkRenderFlags(); return; }
+  tkUnsub=fbDb.collection('theke_checks').where('region','==',activeRegion).onSnapshot(function(snap){
+    var raw=[]; snap.forEach(function(doc){ raw.push({docId:doc.id, d:doc.data()||{}}); });
+    tkChecks=raw;
+    tkRenderCalendar(); tkRenderFlags();
+  }, function(e){ console.warn('theke_checks', e); });
+  // limit(1000): reicht für die zuletzt relevanten Login/Logout-Ereignisse
+  // bei weitem aus (ein paar Hundert Mitarbeiter-Logins/Tag im ganzen
+  // Gebiet) - vermeidet einen zusätzlichen Zeitraum-Filter samt dafür
+  // nötigem Composite-Index.
+  tkLoginUnsub=fbDb.collection('login_events').where('region','==',activeRegion).orderBy('at','desc').limit(1000).onSnapshot(function(snap){
+    var raw=[]; snap.forEach(function(doc){ raw.push({docId:doc.id, d:doc.data()||{}}); });
+    tkLoginEvents=raw;
+    tkRenderFlags();
+  }, function(e){ console.warn('login_events', e); });
+}
+function tkDateStr(y,m,d){ return y+'-'+('0'+(m+1)).slice(-2)+'-'+('0'+d).slice(-2); }
+function tkMonthNav(delta){
+  var d=new Date(tkMonthY, tkMonthM+delta, 1);
+  tkMonthY=d.getFullYear(); tkMonthM=d.getMonth();
+  document.getElementById('tk-detail').innerHTML='';
+  tkRenderCalendar();
+}
+function tkFmtTime(ts){
+  if(!ts) return '';
+  var d=(typeof ts.toDate==='function')?ts.toDate():new Date(ts);
+  return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);
+}
+function tkFmtDateTime(ts){
+  if(!ts) return '';
+  var d=(typeof ts.toDate==='function')?ts.toDate():new Date(ts);
+  return ('0'+d.getDate()).slice(-2)+'.'+('0'+(d.getMonth()+1)).slice(-2)+'.'+d.getFullYear()+' '+tkFmtTime(ts);
+}
+function tkEvMs(e){
+  var ts=e.d.at; if(!ts) return 0;
+  return (typeof ts.toDate==='function')?ts.toDate().getTime():new Date(ts).getTime();
+}
+var TK_MONTH_NAMES=['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
+function tkRenderCalendar(){
+  var grid=document.getElementById('tk-grid'); if(!grid) return;
+  var lbl=document.getElementById('tk-month-label'); if(lbl) lbl.textContent=TK_MONTH_NAMES[tkMonthM]+' '+tkMonthY;
+  var todayStr=tkDateStr(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
+  var byDate={};
+  tkChecks.forEach(function(c){
+    if(c.d.marktNr!==tkActiveMarktNr) return;
+    (byDate[c.d.date]=byDate[c.d.date]||[]).push(c);
+  });
+  var first=new Date(tkMonthY, tkMonthM, 1);
+  var startOffset=(first.getDay()+6)%7; // Mo=0
+  var daysInMonth=new Date(tkMonthY, tkMonthM+1, 0).getDate();
+  var cells=[];
+  for(var i=0;i<startOffset;i++) cells.push(null);
+  for(var d=1;d<=daysInMonth;d++) cells.push(d);
+  while(cells.length%7!==0) cells.push(null);
+  grid.innerHTML=['Mo','Di','Mi','Do','Fr','Sa','So'].map(function(h){return '<div style="font-size:10.5px;color:var(--mut);text-align:center">'+h+'</div>';}).join('')
+    + cells.map(function(d){
+      if(!d) return '<div></div>';
+      var dateStr=tkDateStr(tkMonthY,tkMonthM,d);
+      var entries=byDate[dateStr]||[];
+      var isToday=dateStr===todayStr;
+      var dots=entries.map(function(c){
+        var full=c.d.open && c.d.close;
+        var color=full?'var(--grn)':(dateStr===todayStr?'var(--blu)':'var(--red)');
+        var bg=full?'var(--grn-bg)':(dateStr===todayStr?'var(--blu-bg)':'var(--red-l)');
+        var init=(c.d.empName||'?').split(' ').map(function(p){return p[0];}).join('').slice(0,2).toUpperCase();
+        return '<span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:'+bg+';color:'+color+';font-size:7.5px;font-weight:700;text-align:center;line-height:14px;margin:1px">'+init+'</span>';
+      }).join('');
+      return '<div onclick="tkSelectDay(\''+dateStr+'\')" style="min-height:48px;border-radius:6px;padding:4px;font-size:10.5px;border:1px solid '+(isToday?'var(--blu)':'var(--brd)')+';background:var(--surf);cursor:'+(entries.length?'pointer':'default')+'">'
+        +'<div style="font-weight:'+(isToday?'700':'400')+'">'+d+'</div>'
+        +'<div style="display:flex;flex-wrap:wrap">'+dots+'</div></div>';
+    }).join('');
+}
+function tkSelectDay(dateStr){
+  var entries=tkChecks.filter(function(c){ return c.d.marktNr===tkActiveMarktNr && c.d.date===dateStr; });
+  var box=document.getElementById('tk-detail'); if(!box) return;
+  if(!entries.length){ box.innerHTML='<div style="font-size:13px;color:var(--mut)">Không có ảnh nào ngày '+dateStr+'.</div>'; return; }
+  var html='<div style="font-size:13px;font-weight:600;margin-bottom:10px">'+dateStr+'</div>';
+  entries.forEach(function(c){
+    var d=c.d;
+    html+='<div style="padding:8px 0;border-top:1px solid var(--brd)">';
+    html+='<div style="font-size:13px;font-weight:600;margin-bottom:6px">'+(d.empName||'?')+'</div>';
+    html+='<div style="display:flex;gap:16px;flex-wrap:wrap">';
+    ['open','close'].forEach(function(slot){
+      var s=d[slot];
+      html+='<div style="font-size:12px">'
+        +'<div style="color:var(--mut);margin-bottom:4px">'+(slot==='open'?'Đầu ca':'Cuối ca')+'</div>'
+        +(s ? '<img src="'+s.url+'" style="width:64px;height:64px;object-fit:cover;border-radius:6px;border:1px solid var(--brd);cursor:pointer" onclick="weOpenImg(\''+s.url+'\',\''+(d.empName||'').replace(/\'/g,"\\'")+' - '+(slot==='open'?'Đầu ca':'Cuối ca')+'\')"><div style="color:var(--grn);font-weight:600;margin-top:4px">'+tkFmtTime(s.at)+'</div>'
+            : '<div style="color:var(--red)">chưa có</div>')
+        +'</div>';
+    });
+    html+='</div></div>';
+  });
+  box.innerHTML=html;
+}
+function tkFlagsSeen(){ try{ return JSON.parse(localStorage.getItem('tk_flags_seen')||'[]'); }catch(e){ return []; } }
+function tkFlagsSeenSave(arr){ localStorage.setItem('tk_flags_seen', JSON.stringify(arr)); }
+function tkDismissFlag(key){
+  var seen=tkFlagsSeen();
+  if(seen.indexOf(key)<0){ seen.push(key); tkFlagsSeenSave(seen); }
+  tkRenderFlags();
+}
+function tkComputeFlags(){
+  var flags=[];
+  // 1) Neues Gerät kurz nach dem Logout eines anderen Mitarbeiters.
+  var byEmp={};
+  tkLoginEvents.forEach(function(e){ (byEmp[e.d.empId]=byEmp[e.d.empId]||[]).push(e); });
+  Object.keys(byEmp).forEach(function(empId){
+    var evs=byEmp[empId].slice().sort(function(a,b){return tkEvMs(a)-tkEvMs(b);});
+    var seenUA={};
+    evs.forEach(function(e, idx){
+      if(e.d.type!=='login') return;
+      var ua=e.d.userAgent||'';
+      var hasPriorLogin=evs.slice(0,idx).some(function(x){return x.d.type==='login';});
+      if(hasPriorLogin && !seenUA[ua]){
+        var loginMs=tkEvMs(e);
+        var nearLogout=tkLoginEvents.find(function(o){
+          if(o.d.type!=='logout' || o.d.empId===empId) return false;
+          var diff=loginMs-tkEvMs(o);
+          return diff>=0 && diff<=15*60*1000;
+        });
+        if(nearLogout){
+          flags.push({key:'dev:'+e.docId, at:loginMs,
+            text:'<strong>'+(e.d.empName||empId)+'</strong> đăng nhập từ thiết bị mới, '+Math.round((loginMs-tkEvMs(nearLogout))/60000)+' phút sau khi <strong>'+(nearLogout.d.empName||'?')+'</strong> đăng xuất lúc '+tkFmtDateTime(nearLogout.d.at)+'.'});
+        }
+      }
+      seenUA[ua]=true;
+    });
+  });
+  // 2) Foto-Duplikat: identischer Hash für dieselbe Person/Slot an 2 Tagen.
+  var byEmpSlot={};
+  tkChecks.forEach(function(c){
+    ['open','close'].forEach(function(slot){
+      if(c.d[slot] && c.d[slot].hash){
+        var k=c.d.empId+'|'+slot;
+        (byEmpSlot[k]=byEmpSlot[k]||[]).push({date:c.d.date, hash:c.d[slot].hash, docId:c.docId, empName:c.d.empName});
+      }
+    });
+  });
+  Object.keys(byEmpSlot).forEach(function(k){
+    var arr=byEmpSlot[k].slice().sort(function(a,b){return a.date<b.date?-1:(a.date>b.date?1:0);});
+    for(var i=1;i<arr.length;i++){
+      for(var j=0;j<i;j++){
+        if(arr[i].hash===arr[j].hash){
+          flags.push({key:'dup:'+arr[j].docId+':'+arr[i].docId, at:new Date(arr[i].date).getTime(),
+            text:'<strong>'+(arr[i].empName||'?')+'</strong> - ảnh trùng khớp hoàn toàn với ngày '+arr[j].date+' (nay là '+arr[i].date+').'});
+          break;
+        }
+      }
+    }
+  });
+  // 3) Ganzer Tag ohne jede Meldung in den letzten 7 Tagen, für JEDE Filiale
+  // der Region (nicht nur die gerade im Kalender gewählte) - bewusst nur
+  // Filialen, die diese Funktion überhaupt schon mal genutzt haben (sonst
+  // würde jede noch nicht gestartete Filiale sofort als "fehlt" auftauchen),
+  // und bewusst nur 7 Tage zurück statt den ganzen angezeigten Monat - sonst
+  // flutet ein frischer Rollout (noch keine Daten für die meisten Tage) die
+  // Liste mit Hinweisen, die niemand mehr nachprüfen will.
+  var tkActiveMarkets={}, tkByMarktDate={};
+  tkChecks.forEach(function(c){ tkActiveMarkets[c.d.marktNr]=true; tkByMarktDate[c.d.marktNr+'|'+c.d.date]=true; });
+  var tkMeta=filMetaLoad();
+  var tkToday0=new Date();
+  Object.keys(tkActiveMarkets).forEach(function(nr){
+    for(var back=1; back<=7; back++){
+      var dd=new Date(tkToday0.getFullYear(), tkToday0.getMonth(), tkToday0.getDate()-back);
+      var dateStr=tkDateStr(dd.getFullYear(), dd.getMonth(), dd.getDate());
+      if(!tkByMarktDate[nr+'|'+dateStr]){
+        flags.push({key:'miss:'+nr+':'+dateStr, at:dd.getTime(),
+          text:'<strong>'+((tkMeta[nr]||{}).name||nr)+'</strong>: không gửi ảnh nào cả ngày '+dateStr+'.'});
+      }
+    }
+  });
+  var seen=tkFlagsSeen();
+  return flags.filter(function(f){return seen.indexOf(f.key)<0;}).sort(function(a,b){return b.at-a.at;});
+}
+function tkRenderFlags(){
+  var list=document.getElementById('tk-flags-list'), badge=document.getElementById('tk-flags-badge');
+  if(!list) return;
+  var flags=tkComputeFlags();
+  if(badge){ badge.style.display=flags.length?'inline-block':'none'; badge.textContent=flags.length; }
+  if(!flags.length){ list.innerHTML='<div style="font-size:13px;color:var(--mut)">Không có nghi ngờ nào.</div>'; return; }
+  list.innerHTML=flags.map(function(f){
+    return '<div style="padding:10px 0;border-top:1px solid var(--brd)">'
+      +'<div style="font-size:12.5px;margin-bottom:6px">'+f.text+'</div>'
+      +'<button class="btn" onclick="tkDismissFlag(\''+f.key+'\')" style="font-size:11.5px;color:var(--mut)">✓ Đã kiểm tra</button>'
+      +'</div>';
+  }).join('');
 }
 
 // ════════ WARENEINGANG-REKLAMATIONEN (Live aus Mitarbeiter-App) ════════

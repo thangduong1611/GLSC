@@ -579,6 +579,14 @@ window.onerror=function(msg,src,line){
         </div>
       </div>
     </div>
+    <div class="card">
+      <div class="card-title" data-i18n="tk_title">📸 Theke-Check</div>
+      <div class="info" data-i18n="tk_info"></div>
+      <div class="row2">
+        <div><label data-i18n="tk_lbl_open">Schichtbeginn</label><div id="tk-slot-open"></div></div>
+        <div><label data-i18n="tk_lbl_close">Schichtende</label><div id="tk-slot-close"></div></div>
+      </div>
+    </div>
   </div>
 
   <!-- ── UMLAGERUNG (Warenausleihe zwischen Filialen) ── -->
@@ -769,6 +777,7 @@ window.onerror=function(msg,src,line){
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 /* ════════════════════════════════════════════════
@@ -2824,6 +2833,8 @@ de:{_name:'Deutsch',
  cyg_btn_submit:'📤 Reklamation melden',cyg_need_auftrag:'Bitte zuerst einen Auftrag wählen.',cyg_need_artikel:'Bitte mindestens einen Artikel hinzufügen.',
  cyg_need_menge:'Bitte bei jedem Artikel die Menge angeben.',cyg_need_grund:'Bitte bei jedem Artikel den Grund wählen.',cyg_need_foto:'Bitte bei jedem Artikel Produktfoto UND Lieferschein-Foto hochladen.',
  cyg_max_items:'Maximal 3 Artikel pro Meldung – bitte weitere Probleme separat melden.',cyg_sent:'✓ Reklamation gemeldet – dein Gebietsleiter prüft sie.',cyg_fail:'Fehler: ',
+ tk_title:'📸 Theke-Check',tk_info:'Jeden Tag bei Schichtbeginn und -ende ein Foto der Theke aufnehmen – ersetzt die bisherigen WhatsApp-Fotos. Kamera direkt öffnen, vorher ansehen, bei Bedarf neu aufnehmen – erst nach „Senden" ist das Foto für diesen Zeitpunkt fest.',
+ tk_lbl_open:'Schichtbeginn',tk_lbl_close:'Schichtende',tk_shoot:'Foto aufnehmen',tk_retake:'Neu aufnehmen',tk_send:'Senden',tk_locked:'Gesendet, keine Änderung mehr möglich',tk_fail:'Fehler: ',
  nav_ug:'Umlagerung',ug_title:'🔄 Umlagerung',
  ug_info:'Hast du Ware informell aus einer anderen Filiale mitgenommen (z.B. weil dort etwas fehlte)? Bitte hier melden, damit nichts vergessen wird — dein Gebietsleiter überträgt es monatlich in die Umlagerungsliste.',
  nav_is:'Inspektion',is_title:'🔍 Inspektion-Fotos',is_info:'Fotos für die nächste Inspektion (Mitti/SafetyCulture) direkt hier hochladen — dein Gebietsleiter trägt sie dann drüben ein. Fotos desselben Tages landen automatisch zusammen.',
@@ -2979,6 +2990,8 @@ vi:{_name:'Tiếng Việt',
  cyg_btn_submit:'📤 Gửi báo lỗi',cyg_need_auftrag:'Vui lòng chọn đơn hàng trước.',cyg_need_artikel:'Vui lòng thêm ít nhất một mặt hàng.',
  cyg_need_menge:'Vui lòng nhập số lượng cho mỗi mặt hàng.',cyg_need_grund:'Vui lòng chọn lý do cho mỗi mặt hàng.',cyg_need_foto:'Vui lòng tải lên đủ ảnh sản phẩm VÀ ảnh Lieferschein cho mỗi mặt hàng.',
  cyg_max_items:'Tối đa 3 mặt hàng/báo cáo – vui lòng báo riêng cho các lỗi khác.',cyg_sent:'✓ Đã gửi báo lỗi – Gebietsleiter sẽ kiểm tra.',cyg_fail:'Lỗi: ',
+ tk_title:'📸 Theke-Check',tk_info:'Mỗi ngày chụp 1 ảnh quầy (Theke) lúc đầu ca và 1 ảnh lúc cuối ca – thay cho ảnh gửi qua WhatsApp trước đây. Mở thẳng camera, xem lại trước, chụp lại nếu muốn – chỉ khi bấm "Gửi" ảnh mới được chốt, không sửa lại được nữa.',
+ tk_lbl_open:'Đầu ca',tk_lbl_close:'Cuối ca',tk_shoot:'Chụp ảnh',tk_retake:'Chụp lại',tk_send:'Gửi',tk_locked:'Đã gửi, không sửa lại được nữa',tk_fail:'Lỗi: ',
  nav_ug:'Chuyển hàng',ug_title:'🔄 Chuyển hàng giữa tiệm',
  nav_is:'Kiểm tra',is_title:'🔍 Ảnh kiểm tra (Inspektion)',is_info:'Tải ảnh cho đợt kiểm tra (Mitti/SafetyCulture) ngay tại đây - Gebietsleiter sẽ nhập vào bên đó sau. Ảnh chụp cùng ngày sẽ tự gộp vào cùng 1 đợt.',
  is_status_open:'Hôm nay đang mở: đã tải {n} ảnh.',is_status_none:'Hôm nay chưa có đợt kiểm tra nào - ảnh đầu tiên sẽ tự tạo đợt mới.',is_photo_ok:'✓ Đã tải ảnh lên',is_del_confirm:'Bạn có chắc muốn xóa ảnh này?',is_fail:'Lỗi: ',
@@ -3134,6 +3147,8 @@ en:{_name:'English',
  cyg_btn_submit:'📤 Submit complaint',cyg_need_auftrag:'Please select an order first.',cyg_need_artikel:'Please add at least one item.',
  cyg_need_menge:'Please enter a quantity for every item.',cyg_need_grund:'Please select a reason for every item.',cyg_need_foto:'Please upload both the product photo AND the Lieferschein photo for every item.',
  cyg_max_items:'Maximum 3 items per report – please report other problems separately.',cyg_sent:'✓ Complaint submitted – your area manager will review it.',cyg_fail:'Error: ',
+ tk_title:'📸 Counter check',tk_info:'Take one photo of the counter at the start and one at the end of every shift – replaces the previous WhatsApp photos. Opens the camera directly, lets you review it first, and allows retaking – only after "Send" is the photo for that time locked in.',
+ tk_lbl_open:'Shift start',tk_lbl_close:'Shift end',tk_shoot:'Take photo',tk_retake:'Retake',tk_send:'Send',tk_locked:'Sent, can no longer be changed',tk_fail:'Error: ',
  nav_ug:'Stock Transfer',ug_title:'🔄 Stock Transfer',
  nav_is:'Inspection',is_title:'🔍 Inspection photos',is_info:'Upload photos for the next inspection (Mitti/SafetyCulture) right here — your area manager enters them over there afterwards. Photos from the same day are grouped together automatically.',
  is_status_open:'Open today: {n} photo(s) uploaded.',is_status_none:'No inspection started today yet — the first photo starts one automatically.',is_photo_ok:'✓ Photo uploaded',is_del_confirm:'Really delete this photo?',is_fail:'Error: ',
@@ -3289,6 +3304,8 @@ th:{_name:'ไทย',
  cyg_btn_submit:'📤 ส่งการแจ้งปัญหา',cyg_need_auftrag:'กรุณาเลือกคำสั่งซื้อก่อน',cyg_need_artikel:'กรุณาเพิ่มสินค้าอย่างน้อย 1 รายการ',
  cyg_need_menge:'กรุณากรอกจำนวนสำหรับสินค้าทุกรายการ',cyg_need_grund:'กรุณาเลือกเหตุผลสำหรับสินค้าทุกรายการ',cyg_need_foto:'กรุณาอัปโหลดทั้งรูปสินค้าและรูปใบส่งของ (Lieferschein) ให้ครบสำหรับสินค้าทุกรายการ',
  cyg_max_items:'สูงสุด 3 รายการต่อการแจ้ง – ปัญหาอื่นกรุณาแจ้งแยก',cyg_sent:'✓ ส่งการแจ้งปัญหาแล้ว – ผู้จัดการพื้นที่จะตรวจสอบ',cyg_fail:'ข้อผิดพลาด: ',
+ tk_title:'📸 เช็คเคาน์เตอร์',tk_info:'ถ่ายรูปเคาน์เตอร์ 1 รูปตอนเริ่มกะและ 1 รูปตอนจบกะทุกวัน – แทนที่รูปที่เคยส่งทาง WhatsApp เปิดกล้องโดยตรง ดูตัวอย่างก่อนได้ ถ่ายใหม่ได้ – เมื่อกด "ส่ง" แล้วเท่านั้นที่รูปจะถูกล็อก แก้ไขไม่ได้อีก',
+ tk_lbl_open:'เริ่มกะ',tk_lbl_close:'จบกะ',tk_shoot:'ถ่ายรูป',tk_retake:'ถ่ายใหม่',tk_send:'ส่ง',tk_locked:'ส่งแล้ว แก้ไขไม่ได้อีก',tk_fail:'ข้อผิดพลาด: ',
  nav_ug:'โอนย้ายสินค้า',ug_title:'🔄 โอนย้ายสินค้าระหว่างสาขา',
  nav_is:'ตรวจสอบ',is_title:'🔍 รูปถ่ายตรวจสอบ',is_info:'อัปโหลดรูปถ่ายสำหรับการตรวจสอบครั้งถัดไป (Mitti/SafetyCulture) ได้ที่นี่เลย - Gebietsleiter จะนำไปกรอกในระบบนั้นภายหลัง รูปที่ถ่ายวันเดียวกันจะถูกรวมเข้าด้วยกันอัตโนมัติ',
  is_status_open:'วันนี้เปิดอยู่: อัปโหลดแล้ว {n} รูป',is_status_none:'วันนี้ยังไม่มีการตรวจสอบ - รูปแรกจะเริ่มสร้างรอบใหม่ให้อัตโนมัติ',is_photo_ok:'✓ อัปโหลดรูปแล้ว',is_del_confirm:'ต้องการลบรูปนี้จริงหรือไม่?',is_fail:'ข้อผิดพลาด: ',
@@ -3444,6 +3461,8 @@ zh:{_name:'中文',
  cyg_btn_submit:'📤 提交反馈',cyg_need_auftrag:'请先选择订单。',cyg_need_artikel:'请至少添加一个商品。',
  cyg_need_menge:'请为每个商品填写数量。',cyg_need_grund:'请为每个商品选择原因。',cyg_need_foto:'请为每个商品上传商品照片和送货单(Lieferschein)照片。',
  cyg_max_items:'每次反馈最多3个商品 – 其他问题请单独反馈。',cyg_sent:'✓ 反馈已提交 – 区域经理会审核。',cyg_fail:'错误:',
+ tk_title:'📸 柜台检查',tk_info:'每天在班次开始和结束时各拍一张柜台照片 – 取代以前通过WhatsApp发送的照片。直接打开相机,拍完可以先预览,需要的话可以重拍 – 只有点击"发送"后,这张照片才会被锁定,无法再更改。',
+ tk_lbl_open:'上班时',tk_lbl_close:'下班时',tk_shoot:'拍照',tk_retake:'重拍',tk_send:'发送',tk_locked:'已发送,无法再更改',tk_fail:'错误:',
  nav_ug:'调货',ug_title:'🔄 门店间调货',
  nav_is:'检查',is_title:'🔍 检查照片',is_info:'在这里直接上传下次检查（Mitti/SafetyCulture）用的照片 - 区域经理之后会录入到那边系统。同一天拍的照片会自动归为一组。',
  is_status_open:'今天进行中：已上传 {n} 张照片。',is_status_none:'今天还没有检查记录 - 第一张照片会自动开始一个新的记录。',is_photo_ok:'✓ 照片已上传',is_del_confirm:'确定要删除这张照片吗？',is_fail:'错误：',
@@ -3741,7 +3760,7 @@ function maDoLogin(){
   if(fbEnabled()){
     var pin=(document.getElementById('login-pin').value||'').trim();
     if(!/^\d{4,6}$/.test(pin)){err.textContent=t('err_pin_format');err.style.display='block';return;}
-    var body={pid:pid,pin:pin,v:2};
+    var body={pid:pid,pin:pin,v:2,userAgent:(typeof navigator!=='undefined'?navigator.userAgent:'')};
     if(maLoginSetup){
       var pin2=(document.getElementById('login-pin2').value||'').trim();
       if(pin2!==pin){err.textContent=t('err_pin_mismatch');err.style.display='block';return;}
@@ -3796,6 +3815,20 @@ function maLogout(){
   // Bei "Als Mitarbeiter ansehen" (Manager-Schnellzugriff) ohne Rückfrage sofort
   // beenden — das ist kein echter Mitarbeiter-Login, den man bewusst abmeldet.
   if(maViewAsSess || confirm(t('q_logout'))){
+    // Login-Protokoll vervollständigen (siehe login_events in firestore.rules
+    // und employee-auth.js) — nur bei einem echten Mitarbeiter-Login, nicht
+    // bei "Als Mitarbeiter ansehen" (maViewAsSess), und vor maSetSession(null)
+    // gelesen, solange die Sitzungsdaten noch verfügbar sind.
+    if(!maViewAsSess && fbEnabled() && fbReady && fbDb){
+      var __logoutSess=maSession();
+      if(__logoutSess){
+        fbDb.collection('login_events').add({
+          empId: __logoutSess.id, empName: __logoutSess.name||'', region: __logoutSess.region||'',
+          type: 'logout', at: firebase.firestore.FieldValue.serverTimestamp(),
+          userAgent: navigator.userAgent||''
+        }).catch(function(){});
+      }
+    }
     maViewAsSess=null;
     maSetSession(null);
     if(slPlanUnsub){ try{slPlanUnsub();}catch(e){} slPlanUnsub=null; slPlanDocId=null; }
@@ -3876,7 +3909,7 @@ function maNav(t){
   if(t==='sl'){slLoadPlan();}
   if(t==='im'){imOnShow();}
   if(t==='iv'){ivRender();}
-  if(t==='we'){weRenderItems();weUpdateBudget();cygOnShow();}
+  if(t==='we'){weRenderItems();weUpdateBudget();cygOnShow();tkOnShow();}
   if(t==='ug'){ugOnShow();}
   if(t==='is'){isRender();}
 }
@@ -4385,6 +4418,135 @@ function cygResetForm(){
   cygItems=[];
   cygRenderItems();
   cygUpdateBudget();
+}
+
+/* ════════════════════════════════════════════════
+   THEKE-CHECK (tägliche Fotos bei Schichtbeginn/-ende,
+   ersetzt die bisherigen WhatsApp-Fotos)
+   ════════════════════════════════════════════════ */
+var tkMarktNr=null, tkDocId=null, tkDoc=null;
+var tkPending={}, tkBusy={};
+var TK_MAX_BYTES=700000;
+
+function tkToday(){
+  var d=new Date();
+  return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);
+}
+function tkFmtTime(ts){
+  if(!ts) return '';
+  var d = (typeof ts.toDate==='function') ? ts.toDate() : new Date(ts);
+  return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);
+}
+function tkOnShow(){
+  var sess=maSession(); if(!sess) return;
+  tkMarktNr=cygMarktNrFromFiliale(sess.filiale);
+  if(!tkMarktNr || !fbEnabled() || !fbReady || !fbDb){ tkDoc=null; tkRender(); return; }
+  var date=tkToday();
+  tkDocId=tkMarktNr+'_'+date+'_'+sess.id;
+  fbDb.collection('theke_checks').doc(tkDocId).get().then(function(doc){
+    tkDoc = doc.exists ? doc.data() : null;
+    tkRender();
+  }).catch(function(){ tkDoc=null; tkRender(); });
+}
+function tkRender(){ tkRenderSlot('open'); tkRenderSlot('close'); }
+function tkRenderSlot(slot){
+  var box=document.getElementById('tk-slot-'+slot); if(!box) return;
+  var sent = tkDoc && tkDoc[slot];
+  var pending = tkPending[slot];
+  if(sent){
+    box.innerHTML = '<div style="display:flex;align-items:center;gap:10px">'
+      +'<img src="'+sent.url+'" style="width:56px;height:56px;object-fit:cover;border-radius:6px;border:1px solid var(--brd)">'
+      +'<div style="font-size:12.5px"><div style="font-weight:600;color:var(--grn)">✓ '+tkFmtTime(sent.at)+'</div>'
+      +'<div style="color:var(--mut)">🔒 '+t('tk_locked')+'</div></div></div>';
+  } else if(pending){
+    box.innerHTML = '<img src="'+pending.previewUrl+'" class="photo-prev">'
+      +'<div class="btn-row">'
+      +'<button class="btn" onclick="tkRetake(\''+slot+'\')"'+(tkBusy[slot]?' disabled':'')+'>↺ '+t('tk_retake')+'</button>'
+      +'<button class="btn btn-grn" onclick="tkSend(\''+slot+'\')"'+(tkBusy[slot]?' disabled':'')+'>✅ '+t('tk_send')+'</button>'
+      +'</div>';
+  } else {
+    box.innerHTML = '<div class="drop" onclick="document.getElementById(\'tk-file-'+slot+'\').click()">'
+      +'<div class="drop-icon">📷</div><span>'+t('tk_shoot')+'</span></div>'
+      +'<input type="file" id="tk-file-'+slot+'" accept="image/*" capture="environment" style="display:none" onchange="tkPhotoPick(event,\''+slot+'\')">';
+  }
+}
+function tkPhotoPick(ev, slot){
+  var f=ev.target.files[0]; if(!f) return;
+  var r=new FileReader();
+  r.onload=function(e){
+    var img=new Image();
+    img.onload=function(){
+      var maxW=900, sc=Math.min(1, maxW/img.width);
+      var cv=document.createElement('canvas');
+      cv.width=Math.round(img.width*sc); cv.height=Math.round(img.height*sc);
+      cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+      cv.toBlob(function(b){
+        if(b && b.size>TK_MAX_BYTES){
+          cv.toBlob(function(b2){ tkSetPending(slot, b2||b); }, 'image/jpeg', 0.5);
+        } else tkSetPending(slot, b);
+      }, 'image/jpeg', 0.7);
+    };
+    img.src=e.target.result;
+  };
+  r.readAsDataURL(f);
+  ev.target.value='';
+}
+function tkSetPending(slot, blob){
+  if(!blob) return;
+  if(tkPending[slot] && tkPending[slot].previewUrl) URL.revokeObjectURL(tkPending[slot].previewUrl);
+  tkPending[slot]={blob:blob, previewUrl:URL.createObjectURL(blob)};
+  tkRenderSlot(slot);
+}
+function tkRetake(slot){
+  if(tkBusy[slot]) return;
+  if(tkPending[slot] && tkPending[slot].previewUrl) URL.revokeObjectURL(tkPending[slot].previewUrl);
+  delete tkPending[slot];
+  tkRenderSlot(slot);
+  var inp=document.getElementById('tk-file-'+slot); if(inp) inp.click();
+}
+function tkHashHex(buf){
+  return crypto.subtle.digest('SHA-256', buf).then(function(h){
+    return Array.prototype.map.call(new Uint8Array(h), function(b){ return ('00'+b.toString(16)).slice(-2); }).join('');
+  });
+}
+function tkSend(slot){
+  var sess=maSession(); if(!sess) return;
+  var pending=tkPending[slot]; if(!pending || tkBusy[slot]) return;
+  if(!tkMarktNr || !fbEnabled() || !fbReady || !fbDb || typeof firebase.storage!=='function'){
+    toast(t('tk_fail')+'offline', true); return;
+  }
+  tkBusy[slot]=true; tkRenderSlot(slot);
+  var date=tkToday();
+  var path='theke_photos/'+tkMarktNr+'/'+date+'/'+sess.id+'_'+slot+'.jpg';
+  var blob=pending.blob;
+  blob.arrayBuffer().then(function(buf){
+    return tkHashHex(buf);
+  }).then(function(hashHex){
+    return firebase.storage().ref(path).put(blob, {contentType:'image/jpeg'}).then(function(snap){
+      return snap.ref.getDownloadURL();
+    }).then(function(url){
+      // Beide Felder (open/close) werden bei JEDEM Schreiben explizit
+      // mitgeschickt (der jeweils andere als vorhandener Wert oder
+      // ausdrücklich null) — sonst könnte das Dokument nach dem ersten
+      // Senden ein Feld schlicht GAR NICHT enthalten, und die
+      // firestore.rules-Regel für den 2. Slot bräuchte dann einen
+      // Auswertungsfehler-sicheren Zugriff, den wir uns so ersparen.
+      var otherSlot = slot==='open' ? 'close' : 'open';
+      var field={};
+      field[slot]={url:url, hash:hashHex, at:firebase.firestore.FieldValue.serverTimestamp()};
+      field[otherSlot]=(tkDoc && tkDoc[otherSlot]) ? tkDoc[otherSlot] : null;
+      var base={marktNr:tkMarktNr, filiale:sess.filiale||'', region:sess.region||'', empId:sess.id, empName:sess.name||'', date:date};
+      return fbDb.collection('theke_checks').doc(tkDocId).set(Object.assign({}, base, field), {merge:true});
+    });
+  }).then(function(){
+    tkBusy[slot]=false;
+    if(tkPending[slot] && tkPending[slot].previewUrl) URL.revokeObjectURL(tkPending[slot].previewUrl);
+    delete tkPending[slot];
+    tkOnShow();
+  }).catch(function(e){
+    tkBusy[slot]=false; tkRenderSlot(slot);
+    toast(t('tk_fail')+e.message, true);
+  });
 }
 
 /* ════════════════════════════════════════════════

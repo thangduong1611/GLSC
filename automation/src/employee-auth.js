@@ -131,6 +131,19 @@ async function employeeLogin(pid, pin, opts) {
   }
 
   const token = await admin.auth().createCustomToken('emp_' + pid, { pid: pid });
+
+  // Login-Protokoll für den "Nghi ngờ gian lận"-Hinweis in index.html (z.B.
+  // neues Gerät kurz nach dem Logout einer Kollegin/eines Kollegen) — hier
+  // serverseitig geschrieben, direkt nach der echten PIN-Prüfung, damit
+  // Zeitpunkt UND Tatsache "Login war erfolgreich" nicht vom Client
+  // manipulierbar sind (anders als der Logout-Eintrag, der aus
+  // mitarbeiter.html kommt, siehe dort).
+  await db.collection('login_events').add({
+    empId: pid, empName: d.name || '', region: d.region || '',
+    type: 'login', at: admin.firestore.FieldValue.serverTimestamp(),
+    userAgent: typeof opts.userAgent === 'string' ? opts.userAgent.slice(0, 300) : '',
+  }).catch((e) => { console.warn('[employee-login] login_events-Eintrag fehlgeschlagen:', e.message); });
+
   return { token, isNewPin };
 }
 

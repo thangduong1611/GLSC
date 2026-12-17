@@ -17,6 +17,7 @@ const { getDb, admin } = require('./firestore-client');
 const { runOne, runAll, runFile, SCRIPTS } = require('./sync-runner');
 const { setSecret } = require('./secrets-client');
 const { cleanupKrankmeldungFotos } = require('./cleanup-krankmeldung');
+const { cleanupThekeFotos } = require('./cleanup-theke-fotos');
 const { cleanupDepartedEmployees } = require('./cleanup-departed-employees');
 const { employeeLogin } = require('./employee-auth');
 const { notifyVize } = require('./notify-vize');
@@ -432,6 +433,22 @@ app.post('/internal/cleanup-krankmeldung-fotos', async (req, res) => {
   }
 });
 
+// ── Theke-Check: Fotos + leere Dokumente nach 180 Tagen löschen ───────────
+// Gleicher Shared-Secret-Mechanismus wie die anderen Scheduler-Routen,
+// region-unabhängig (siehe cleanup-theke-fotos.js).
+app.post('/internal/cleanup-theke-fotos', async (req, res) => {
+  if (!SYNC_SHARED_SECRET || req.get('X-Sync-Secret') !== SYNC_SHARED_SECRET) {
+    return res.status(401).json({ error: 'unauthorized' });
+  }
+  try {
+    const result = await cleanupThekeFotos();
+    res.status(200).json({ status: 'ok', ...result });
+  } catch (err) {
+    console.error('[cleanup-theke-fotos] Fehlgeschlagen:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // ── Mitarbeiter-Login: PID + PIN statt anonym + PID ───────────────────────
 // Bewusst ohne requireManager/Shared-Secret — Mitarbeiter sind an dieser
 // Stelle noch nicht angemeldet. Der Schutz gegen Erraten ist die
@@ -447,6 +464,7 @@ app.post('/employee/login', async (req, res) => {
   const opts = {
     v: Number(b.v) || 1,
     pinConfirm: typeof b.pinConfirm === 'string' ? b.pinConfirm.trim() : undefined,
+    userAgent: typeof b.userAgent === 'string' ? b.userAgent.slice(0, 300) : '',
   };
   try {
     const result = await employeeLogin(pid, pin, opts);

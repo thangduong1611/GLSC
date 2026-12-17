@@ -452,6 +452,39 @@ service cloud.firestore {
       allow create: if false;
     }
 
+    // Theke-Check: tägliche Fotos bei Schichtbeginn/-ende (ersetzt WhatsApp),
+    // ein Dokument pro Mitarbeiter und Tag, deterministische ID
+    // (marktNr_date_empId) gegen Doppel-Dokumente bei Doppel-Tap. Die
+    // Bilder selbst liegen in Cloud Storage (storage.rules), hier nur
+    // URL+Hash+Zeitstempel. "update" lässt NUR den Übergang eines noch
+    // leeren Slots (open/close) von null auf einen Wert zu, der jeweils
+    // andere Slot muss unverändert bleiben — das setzt "nach Gửi keine
+    // Wiederholung mehr" serverseitig durch, nicht nur in der UI.
+    match /theke_checks/{id} {
+      allow create: if isOwnEmp(request.resource.data.empId);
+      allow get: if isManagerForRegion(docRegion(resource.data)) || isOwnEmp(resource.data.empId);
+      allow list: if isManagerForRegion(resource.data.region);
+      // .get(key, null) statt .open/.close direkt (wie docRegion() oben) —
+      // ein direkter Feldzugriff auf einen (noch) fehlenden Schlüssel wird
+      // in Firestore-Regeln sonst zum Auswertungsfehler, nicht zu null.
+      allow update: if isOwnEmp(resource.data.empId) &&
+        ((resource.data.get('open', null) == null && request.resource.data.get('open', null) != null && request.resource.data.get('close', null) == resource.data.get('close', null)) ||
+         (resource.data.get('close', null) == null && request.resource.data.get('close', null) != null && request.resource.data.get('open', null) == resource.data.get('open', null)));
+      allow delete: if isManagerForRegion(docRegion(resource.data));
+    }
+    // Login/Logout-Protokoll — Grundlage für den "Nghi ngờ gian lận"-Hinweis
+    // in index.html (z.B. neues Gerät kurz nach dem Logout einer Kollegin/
+    // eines Kollegen). Login wird serverseitig in employee-auth.js
+    // geschrieben (Zeitstempel dadurch nicht vom Client manipulierbar),
+    // Logout clientseitig in mitarbeiter.html — beides nur create, nie
+    // änderbar/lesbar für den Mitarbeiter selbst (reines Audit-Material für
+    // den Gebietsleiter).
+    match /login_events/{id} {
+      allow create: if isOwnEmp(request.resource.data.empId);
+      allow list: if isManagerForRegion(resource.data.region);
+      allow get, update, delete: if false;
+    }
+
     // Audit-Log für den Manager-Schnellzugriff "Als Mitarbeiter ansehen"
     // (server.js: /internal/impersonate-employee) — nur vom Server per Admin-SDK
     // geschrieben, Manager können ihre eigene Region einsehen.
