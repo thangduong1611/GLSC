@@ -4525,7 +4525,7 @@ function tkRestorePendingFromIdb(){
         // Storage-Regel verbietet das Überschreiben eines Fotos).
         tkIdbDelete(myDocId+'_'+slot); return;
       }
-      tkPending[slot]={blob:rec.blob, previewUrl:URL.createObjectURL(rec.blob)};
+      tkPending[slot]={blob:rec.blob, previewUrl:URL.createObjectURL(rec.blob), capturedAt:rec.capturedAt, offlineAtCapture:!!rec.offlineAtCapture};
       tkRenderSlot(slot);
     });
   });
@@ -4557,6 +4557,14 @@ function tkRenderSlot(slot){
 }
 function tkPhotoPick(ev, slot){
   var f=ev.target.files[0]; if(!f) return;
+  // Zeitpunkt JETZT merken (Moment, in dem das Foto im Picker bestätigt
+  // wurde) - nicht erst beim späteren "Gửi", sonst zeigt "at" bei Netzausfall
+  // die Sendezeit statt der echten Aufnahmezeit. War in GENAU diesem Moment
+  // kein Netz da, wird später (siehe tkSend) diese Handy-Uhrzeit verwendet;
+  // war Netz da, zählt stattdessen die vertrauenswürdigere Serverzeit, auch
+  // wenn das tatsächliche Senden erst etwas später passiert (siehe Chat).
+  var capturedAt=Date.now();
+  var offlineAtCapture=(typeof navigator!=='undefined' && navigator.onLine===false);
   var r=new FileReader();
   r.onload=function(e){
     var img=new Image();
@@ -4567,8 +4575,8 @@ function tkPhotoPick(ev, slot){
       cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
       cv.toBlob(function(b){
         if(b && b.size>TK_MAX_BYTES){
-          cv.toBlob(function(b2){ tkSetPending(slot, b2||b); }, 'image/jpeg', 0.5);
-        } else tkSetPending(slot, b);
+          cv.toBlob(function(b2){ tkSetPending(slot, b2||b, capturedAt, offlineAtCapture); }, 'image/jpeg', 0.5);
+        } else tkSetPending(slot, b, capturedAt, offlineAtCapture);
       }, 'image/jpeg', 0.7);
     };
     img.src=e.target.result;
@@ -4576,12 +4584,13 @@ function tkPhotoPick(ev, slot){
   r.readAsDataURL(f);
   ev.target.value='';
 }
-function tkSetPending(slot, blob){
+function tkSetPending(slot, blob, capturedAt, offlineAtCapture){
   if(!blob) return;
   if(tkPending[slot] && tkPending[slot].previewUrl) URL.revokeObjectURL(tkPending[slot].previewUrl);
-  tkPending[slot]={blob:blob, previewUrl:URL.createObjectURL(blob)};
+  capturedAt = capturedAt || Date.now();
+  tkPending[slot]={blob:blob, previewUrl:URL.createObjectURL(blob), capturedAt:capturedAt, offlineAtCapture:!!offlineAtCapture};
   tkRenderSlot(slot);
-  if(tkDocId) tkIdbSave(tkDocId+'_'+slot, {blob:blob});
+  if(tkDocId) tkIdbSave(tkDocId+'_'+slot, {blob:blob, capturedAt:capturedAt, offlineAtCapture:!!offlineAtCapture});
 }
 function tkRetake(slot){
   if(tkBusy[slot]) return;
@@ -4621,7 +4630,15 @@ function tkSend(slot, silent){
       // Auswertungsfehler-sicheren Zugriff, den wir uns so ersparen.
       var otherSlot = slot==='open' ? 'close' : 'open';
       var field={};
-      field[slot]={url:url, hash:hashHex, at:firebase.firestore.FieldValue.serverTimestamp()};
+      // "at": war beim Fotografieren Netz da, zählt die vertrauenswürdigere
+      // Serverzeit (Handy-Uhr lässt sich verstellen). War KEIN Netz da
+      // (offlineAtCapture, siehe tkPhotoPick), gäbe die Serverzeit beim
+      // späteren automatischen Senden nur den Zeitpunkt des Wieder-Online-
+      // Gehens wieder - dann zählt stattdessen die beim Fotografieren
+      // gemerkte Handy-Uhrzeit.
+      field[slot]={url:url, hash:hashHex, at: pending.offlineAtCapture
+        ? firebase.firestore.Timestamp.fromMillis(pending.capturedAt||Date.now())
+        : firebase.firestore.FieldValue.serverTimestamp()};
       field[otherSlot]=(tkDoc && tkDoc[otherSlot]) ? tkDoc[otherSlot] : null;
       var base={marktNr:tkMarktNr, filiale:sess.filiale||'', region:sess.region||'', empId:sess.id, empName:sess.name||'', date:date};
       return fbDb.collection('theke_checks').doc(tkDocId).set(Object.assign({}, base, field), {merge:true});
