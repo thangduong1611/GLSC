@@ -26,6 +26,8 @@ header{background:var(--red);color:#fff;padding:14px 24px;display:flex;align-ite
 header .logo{font-size:20px;font-weight:700;letter-spacing:-.5px;}
 header .sub{font-size:12px;opacity:.85;}
 .wrap{max-width:820px;margin:0 auto;padding:20px 14px;}
+.lang-btn{border:1.5px solid rgba(255,255,255,.5);background:rgba(255,255,255,.12);color:#fff;border-radius:20px;padding:5px 11px;font-size:12.5px;font-weight:600;cursor:pointer;font-family:inherit;}
+.lang-btn.on{background:#fff;color:var(--red);border-color:#fff;}
 
 /* APP-NAVIGATION (iOS-Style) */
 .nav-wrap{background:var(--surf);border-bottom:1px solid var(--brd);overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:10px 12px 12px;margin-bottom:18px;}
@@ -264,17 +266,21 @@ window.onerror=function(msg,src,line){
 <header>
   <div>
     <div class="logo">🍣 HR Assistant</div>
-    <div class="sub" id="header-sub">Sushi Circle Gastronomie GmbH · <span style="opacity:.6">v6.9</span></div>
+    <div class="sub" id="header-sub" data-i18n="header_sub">Sushi Circle Gastronomie GmbH · <span style="opacity:.6">v6.9</span></div>
   </div>
-  <div id="region-switcher-wrap" style="margin-left:auto;position:relative;display:none">
+  <div style="margin-left:auto;display:flex;gap:6px;align-items:center">
+    <button class="lang-btn" data-lang="de" onclick="setLang('de')">🇩🇪 DE</button>
+    <button class="lang-btn" data-lang="vi" onclick="setLang('vi')">🇻🇳 VI</button>
+  </div>
+  <div id="region-switcher-wrap" style="position:relative;display:none">
     <button onclick="regionSwitcherToggle()" style="background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:20px;padding:7px 14px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit">📍 <span id="region-switcher-label">—</span> ▾</button>
     <div id="region-switcher-menu" style="display:none;position:absolute;right:0;top:calc(100% + 6px);min-width:140px;background:var(--surf);color:var(--txt);border:1px solid var(--brd);border-radius:var(--rs);box-shadow:0 8px 24px rgba(0,0,0,.22);overflow:hidden;z-index:50"></div>
   </div>
 </header>
 
 <div id="update-box" style="display:none;background:var(--blu-bg);border-bottom:1px solid #AED6F1;padding:10px 14px;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap">
-  <span style="font-size:13.5px;color:var(--blu)">🔄 Neue Version verfügbar.</span>
-  <button class="btn btn-grn" style="padding:6px 14px;font-size:13px" onclick="location.reload()">Jetzt aktualisieren</button>
+  <span style="font-size:13.5px;color:var(--blu)" data-i18n="ix_update_avail">🔄 Neue Version verfügbar.</span>
+  <button class="btn btn-grn" style="padding:6px 14px;font-size:13px" onclick="location.reload()" data-i18n="ix_update_btn">Jetzt aktualisieren</button>
 </div>
 
 <!-- Login-Gate: bis zum erfolgreichen Manager-Login ist NUR dieser Block
@@ -282,73 +288,73 @@ window.onerror=function(msg,src,line){
      Ohne echten Login bleibt #main-wrap unten komplett display:none. -->
 <div id="auth-gate" style="max-width:380px;margin:60px auto 0">
   <div class="card">
-    <div class="card-title">🔐 Manager-Login</div>
-    <div class="info">Bitte mit deinem Firebase-Manager-Konto anmelden, um die App zu nutzen.</div>
-    <label>E-Mail</label>
-    <div><input type="email" id="fb-mail" placeholder="E-Mail" autocomplete="username"></div>
-    <label>Passwort</label>
-    <div><input type="password" id="fb-pass" placeholder="Passwort" autocomplete="current-password"></div>
+    <div class="card-title" data-i18n="ix_login_title">🔐 Manager-Login</div>
+    <div class="info" data-i18n="ix_login_info">Bitte mit deinem Firebase-Manager-Konto anmelden, um die App zu nutzen.</div>
+    <label data-i18n="ix_login_email">E-Mail</label>
+    <div><input type="email" id="fb-mail" placeholder="E-Mail" data-i18n-placeholder="ix_login_email" autocomplete="username"></div>
+    <label data-i18n="ix_login_pass">Passwort</label>
+    <div><input type="password" id="fb-pass" placeholder="Passwort" data-i18n-placeholder="ix_login_pass" autocomplete="current-password"></div>
     <div class="btn-row" style="margin-top:12px">
-      <button class="btn" onclick="fbManagerLogin()" style="flex:1;justify-content:center">🔐 Anmelden</button>
+      <button class="btn" onclick="fbManagerLogin()" style="flex:1;justify-content:center" data-i18n="ix_login_btn">🔐 Anmelden</button>
     </div>
     <div id="auth-gate-status" style="font-size:13px;margin-top:10px;font-weight:600"></div>
   </div>
 </div>
 
 <div class="wrap" id="main-wrap" style="display:none">
-<button id="global-refresh-btn" class="fab-refresh" onclick="globalRefresh()" title="Seite neu laden — holt überall den neuesten Stand (z.B. wenn woanders ein Urlaub storniert wurde)">🔄 Aktualisieren</button>
+<button id="global-refresh-btn" class="fab-refresh" onclick="globalRefresh()" data-i18n-title="ix_refresh_title" title="Seite neu laden — holt überall den neuesten Stand (z.B. wenn woanders ein Urlaub storniert wurde)"><span data-i18n="ix_refresh_btn">🔄 Aktualisieren</span></button>
 <div class="nav-wrap">
   <div class="nav-grid">
     <button class="app-ico active" onclick="sw('krank',this)">
-      <span class="ico-e">🏥</span><span class="ico-l">Krankmeldung</span>
+      <span class="ico-e">🏥</span><span class="ico-l" data-i18n="nav_krank">Krankmeldung</span>
     </button>
     <button class="app-ico" onclick="sw('belege',this)">
-      <span class="ico-e">🧾</span><span class="ico-l">Belege</span>
+      <span class="ico-e">🧾</span><span class="ico-l" data-i18n="nav_belege">Belege</span>
     </button>
     <button class="app-ico" onclick="sw('we',this)">
-      <span class="ico-e">🚚</span><span class="ico-l">Waren&shy;eingang</span>
+      <span class="ico-e">🚚</span><span class="ico-l" data-i18n="nav_we">Waren&shy;eingang</span>
     </button>
     <button class="app-ico" onclick="sw('tk',this)">
-      <span class="ico-e">📸</span><span class="ico-l">Theke-Check</span>
+      <span class="ico-e">📸</span><span class="ico-l" data-i18n="nav_tk">Theke-Check</span>
     </button>
     <button class="app-ico" onclick="sw('ug',this)">
-      <span class="ico-e">🔄</span><span class="ico-l">Umlagerung</span>
+      <span class="ico-e">🔄</span><span class="ico-l" data-i18n="nav_ug">Umlagerung</span>
     </button>
     <button class="app-ico" onclick="sw('inspektion',this)">
-      <span class="ico-e">🔍</span><span class="ico-l">Inspektionen</span>
+      <span class="ico-e">🔍</span><span class="ico-l" data-i18n="nav_inspektion">Inspektionen</span>
     </button>
     <button class="app-ico" onclick="sw('urlaub',this)">
-      <span class="ico-e">🌴</span><span class="ico-l">Urlaubs&shy;antrag</span>
+      <span class="ico-e">🌴</span><span class="ico-l" data-i18n="nav_urlaub">Urlaubs&shy;antrag</span>
     </button>
     <button class="app-ico" onclick="sw('stunden',this)">
-      <span class="ico-e">⏱</span><span class="ico-l">Stunden&shy;nachweis</span>
+      <span class="ico-e">⏱</span><span class="ico-l" data-i18n="nav_stunden">Stunden&shy;nachweis</span>
     </button>
     <button class="app-ico" onclick="sw('dt',this)">
-      <span class="ico-e">🚆</span><span class="ico-l">D-Ticket</span>
+      <span class="ico-e">🚆</span><span class="ico-l" data-i18n="nav_dt">D-Ticket</span>
     </button>
     <button class="app-ico" onclick="sw('emp',this)">
-      <span class="ico-e">👥</span><span class="ico-l">Mitarbeiter</span>
+      <span class="ico-e">👥</span><span class="ico-l" data-i18n="nav_emp">Mitarbeiter</span>
     </button>
     <button class="app-ico" onclick="sw('av',this)">
-      <span class="ico-e">📝</span><span class="ico-l">Änderungs&shy;vereinb.</span>
+      <span class="ico-e">📝</span><span class="ico-l" data-i18n="nav_av">Änderungs&shy;vereinb.</span>
     </button>
     <button class="app-ico" onclick="sw('news',this)">
-      <span class="ico-e">📢</span><span class="ico-l">Mitteilungen</span>
+      <span class="ico-e">📢</span><span class="ico-l" data-i18n="nav_news">Mitteilungen</span>
     </button>
     <button class="app-ico" onclick="sw('settings',this)">
-      <span class="ico-e">⚙️</span><span class="ico-l">Einstellungen</span>
+      <span class="ico-e">⚙️</span><span class="ico-l" data-i18n="nav_settings">Einstellungen</span>
     </button>
     <button class="app-ico" onclick="sw('dienstplan',this)">
-      <span class="ico-e">📅</span><span class="ico-l">Dienstplan</span>
+      <span class="ico-e">📅</span><span class="ico-l" data-i18n="nav_dienstplan">Dienstplan</span>
     </button>
     <button class="app-ico" onclick="sw('km',this)">
-      <span class="ico-e">🚗</span><span class="ico-l">Kilometer&shy;stand</span>
+      <span class="ico-e">🚗</span><span class="ico-l" data-i18n="nav_km">Kilometer&shy;stand</span>
     </button>
     <button class="app-ico" onclick="sw('inventur',this)">
-      <span class="ico-e">📦</span><span class="ico-l">Inventur</span>
+      <span class="ico-e">📦</span><span class="ico-l" data-i18n="nav_inventur">Inventur</span>
     </button>
     <button class="app-ico" onclick="location.href='dashboard.html'">
-      <span class="ico-e">🍣</span><span class="ico-l">Filial Radar</span>
+      <span class="ico-e">🍣</span><span class="ico-l" data-i18n="nav_radar">Filial Radar</span>
     </button>
   </div>
 </div>
@@ -356,44 +362,44 @@ window.onerror=function(msg,src,line){
 <!-- ===== KRANKMELDUNG ===== -->
 <div id="panel-krank" class="panel active">
   <div class="card" id="kr-live-card" style="display:none">
-    <div class="card-title">📨 Krankmeldungen (Live) <span class="badge badge-red" id="kr-live-count">0</span></div>
-    <div class="info">Krankmeldungen aus der Mitarbeiter-App erscheinen hier sofort — inkl. Foto der Krankschreibung. Nach Bearbeitung bitte löschen (Gesundheitsdaten).</div>
+    <div class="card-title"><span data-i18n="kr_live_title">📨 Krankmeldungen (Live)</span> <span class="badge badge-red" id="kr-live-count">0</span></div>
+    <div class="info" data-i18n="kr_live_info">Krankmeldungen aus der Mitarbeiter-App erscheinen hier sofort — inkl. Foto der Krankschreibung. Nach Bearbeitung bitte löschen (Gesundheitsdaten).</div>
     <div id="kr-live-status" style="font-size:13px;margin-bottom:8px;font-weight:600;display:none"></div>
     <div id="kr-live-list"></div>
   </div>
   <div class="card">
-    <div class="card-title">Krankmeldung weiterleiten <span class="badge badge-amb">Kein Ký erforderlich</span></div>
-    <div class="info">Formular ausfüllen → E-Mail-Entwurf erscheint automatisch → In Mail-App öffnen und Attest anhängen.</div>
-    <label>Mitarbeiter</label>
+    <div class="card-title"><span data-i18n="kr_fwd_title">Krankmeldung weiterleiten</span> <span class="badge badge-amb" data-i18n="kr_no_sig">Kein Ký erforderlich</span></div>
+    <div class="info" data-i18n="kr_fwd_info">Formular ausfüllen → E-Mail-Entwurf erscheint automatisch → In Mail-App öffnen und Attest anhängen.</div>
+    <label data-i18n="kr_lbl_emp">Mitarbeiter</label>
     <select id="k-emp" onchange="fillEmp('k');updateKrank()">
-      <option value="">— Mitarbeiter wählen —</option>
+      <option value="" data-i18n="kr_emp_placeholder">— Mitarbeiter wählen —</option>
     </select>
     <div class="row2">
-      <div><label>Name (manuell)</label><input type="text" id="k-name" placeholder="z.B. Nguyen Van A" oninput="updateKrank()"></div>
-      <div><label>Personalnummer</label><input type="text" id="k-id" placeholder="z.B. 1042" oninput="updateKrank()"></div>
+      <div><label data-i18n="kr_lbl_name_manual">Name (manuell)</label><input type="text" id="k-name" placeholder="z.B. Nguyen Van A" oninput="updateKrank()"></div>
+      <div><label data-i18n="kr_lbl_pid">Personalnummer</label><input type="text" id="k-id" placeholder="z.B. 1042" oninput="updateKrank()"></div>
     </div>
-    <label>Filiale / Standort</label>
+    <label data-i18n="kr_lbl_fil">Filiale / Standort</label>
     <input type="text" id="k-fil" placeholder="z.B. Hannover Hbf" oninput="updateKrank()">
     <div class="row2">
-      <div><label>Krank von</label><input type="date" id="k-von" oninput="updateKrank()"></div>
-      <div><label>Voraussichtlich bis</label><input type="date" id="k-bis" oninput="updateKrank()"></div>
+      <div><label data-i18n="kr_lbl_von">Krank von</label><input type="date" id="k-von" oninput="updateKrank()"></div>
+      <div><label data-i18n="kr_lbl_bis">Voraussichtlich bis</label><input type="date" id="k-bis" oninput="updateKrank()"></div>
     </div>
-    <label style="margin-top:14px">Ärztliches Attest (Erinnerung)</label>
+    <label style="margin-top:14px" data-i18n="kr_lbl_attest">Ärztliches Attest (Erinnerung)</label>
     <div class="drop" id="k-drop" onclick="document.getElementById('k-file').click()">
-      <div class="drop-icon">📎</div>Datei hier ablegen oder klicken<br><small>JPG, PNG oder PDF</small>
+      <div class="drop-icon">📎</div><span data-i18n="kr_drop_text">Datei hier ablegen oder klicken</span><br><small data-i18n="kr_drop_hint">JPG, PNG oder PDF</small>
       <input type="file" id="k-file" style="display:none" accept="image/*,.pdf" onchange="markDrop('k')">
     </div>
   </div>
   <div class="result" id="k-res">
-    <div class="e-meta" id="k-meta-to"><strong>An:</strong> <span id="k-to-disp">teamsushi@zahlenwerk.de</span> &nbsp;·&nbsp; <strong>CC:</strong> hr@sushi-circle.de</div>
+    <div class="e-meta" id="k-meta-to"><strong data-i18n="kr_lbl_an">An:</strong> <span id="k-to-disp">teamsushi@zahlenwerk.de</span> &nbsp;·&nbsp; <strong>CC:</strong> hr@sushi-circle.de</div>
     <div id="k-email-chips" style="display:none;flex-wrap:wrap;gap:5px;margin-bottom:8px"></div>
     <div class="e-subj" id="k-subj"></div>
     <div class="e-body" id="k-body"></div>
     <div class="btn-row">
-      <button class="btn btn-red" onclick="copyMail('k')">📋 Kopieren</button>
-      <button class="btn" onclick="mailto('k')">✉️ Mail-App</button>
-      <button class="btn btn-grn" onclick="shareKrankWithFile('k')">📤 Teilen + Attest</button>
-      
+      <button class="btn btn-red" onclick="copyMail('k')" data-i18n="kr_btn_copy">📋 Kopieren</button>
+      <button class="btn" onclick="mailto('k')" data-i18n="kr_btn_mail">✉️ Mail-App</button>
+      <button class="btn btn-grn" onclick="shareKrankWithFile('k')" data-i18n="kr_btn_share">📤 Teilen + Attest</button>
+
     </div>
   </div>
 </div>
@@ -401,19 +407,19 @@ window.onerror=function(msg,src,line){
 <!-- ===== BELEGE (Hóa đơn hoàn ứng) ===== -->
 <div id="panel-belege" class="panel">
   <div class="card">
-    <div class="card-title">💰 Auszahlungsübersicht <span class="badge badge-red" id="bl-payout-count">0</span></div>
-    <div class="info">Summe je Mitarbeiter aus allen Belegen mit Status <strong>In Skovik hochgeladen</strong> (erfolgreich hochgeladen, von dir nicht abgelehnt, noch nicht überwiesen) — Beträge wie vom Mitarbeiter selbst beim Einreichen angegeben.</div>
+    <div class="card-title"><span data-i18n="bl_payout_title">💰 Auszahlungsübersicht</span> <span class="badge badge-red" id="bl-payout-count">0</span></div>
+    <div class="info" data-i18n="bl_payout_info">Summe je Mitarbeiter aus allen Belegen mit Status <strong>In Skovik hochgeladen</strong> (erfolgreich hochgeladen, von dir nicht abgelehnt, noch nicht überwiesen) — Beträge wie vom Mitarbeiter selbst beim Einreichen angegeben.</div>
     <div id="bl-payout-list" style="margin-top:10px"></div>
   </div>
   <div class="card">
-    <div class="card-title">🧾 Belege der Mitarbeiter <span class="badge badge-red" id="bl-live-count">0</span></div>
-    <div class="info">Mitarbeiter laden Kassenbons hier hoch. Workflow: <strong>Eingereicht</strong> → <strong>In Skovik hochgeladen</strong> (Rückerstattung beantragt) → <strong>Überwiesen</strong> (an Mitarbeiter bezahlt). Der Mitarbeiter bestätigt den Erhalt selbst; der Beleg bleibt hier zur Dokumentation sichtbar. Vor der Überweisung kann ein Beleg mit Grund <strong>abgelehnt</strong> werden (z.B. Frist abgelaufen) — der Grund wird dem Mitarbeiter direkt in der App angezeigt.</div>
+    <div class="card-title"><span data-i18n="bl_title">🧾 Belege der Mitarbeiter</span> <span class="badge badge-red" id="bl-live-count">0</span></div>
+    <div class="info" data-i18n="bl_info">Mitarbeiter laden Kassenbons hier hoch. Workflow: <strong>Eingereicht</strong> → <strong>In Skovik hochgeladen</strong> (Rückerstattung beantragt) → <strong>Überwiesen</strong> (an Mitarbeiter bezahlt). Der Mitarbeiter bestätigt den Erhalt selbst; der Beleg bleibt hier zur Dokumentation sichtbar. Vor der Überweisung kann ein Beleg mit Grund <strong>abgelehnt</strong> werden (z.B. Frist abgelaufen) — der Grund wird dem Mitarbeiter direkt in der App angezeigt.</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
-      <select id="bl-filter-fil" onchange="blRenderAdmin()" style="flex:1;min-width:160px"><option value="">Alle Filialen</option></select>
+      <select id="bl-filter-fil" onchange="blRenderAdmin()" style="flex:1;min-width:160px"><option value="" data-i18n="ix_all_filialen">Alle Filialen</option></select>
     </div>
     <div class="btn-row" style="margin-bottom:8px">
-      <button class="btn" id="bl-dl-all-btn" style="background:#1A5276;color:#fff;border-color:#1A5276" onclick="blDownloadAllNew()">📥 Alle offenen Belege herunterladen (<span id="bl-dl-all-count">0</span>)</button>
-      <button class="btn" id="bl-skovik-btn" style="background:#2E7D32;color:#fff;border-color:#2E7D32" onclick="blSkovikUpload()">📤 Automatisch in Skovik hochladen</button>
+      <button class="btn" id="bl-dl-all-btn" style="background:#1A5276;color:#fff;border-color:#1A5276" onclick="blDownloadAllNew()">📥 <span data-i18n="bl_btn_dl_all">Alle offenen Belege herunterladen</span> (<span id="bl-dl-all-count">0</span>)</button>
+      <button class="btn" id="bl-skovik-btn" style="background:#2E7D32;color:#fff;border-color:#2E7D32" onclick="blSkovikUpload()" data-i18n="bl_btn_skovik">📤 Automatisch in Skovik hochladen</button>
     </div>
     <p id="bl-skovik-status" style="font-size:13px;line-height:1.5;margin:0 0 8px;display:none"></p>
     <div id="bl-live-status" style="font-size:13px;margin-bottom:8px;font-weight:600;display:none"></div>
@@ -1748,6 +1754,169 @@ var TO = 'teamsushi@zahlenwerk.de', CC = 'hr@sushi-circle.de';
 var SIG = '';
 // sig-display updated via applySettings()
 
+// ─── SPRACHE (DE/VI) ─────────────────────────────────────────
+// Gleiches Muster wie MA_LANG/t()/setLang()/applyLang() in mitarbeiter.html,
+// nur mit 2 statt 5 Sprachen (der Gebietsleiter selbst, nicht die Mitarbeiter,
+// braucht hier nur Deutsch/Vietnamesisch, Auftrag t.duong 18.12.2026). Die
+// Wörterbücher liegen NICHT an einer Stelle, sondern per ixAddI18n(de, vi)
+// direkt neben dem jeweiligen Tab/Feature verteilt im Code - sonst würde eine
+// einzige riesige Objekt-Literal-Stelle bei >17 Tabs unübersichtlich.
+var IX_LANG = localStorage.getItem('ix_lang') || 'de';
+if(IX_LANG!=='de' && IX_LANG!=='vi') IX_LANG='de';
+var I18N_IX = { de:{}, vi:{} };
+function ixAddI18n(de, vi){
+  Object.assign(I18N_IX.de, de||{});
+  Object.assign(I18N_IX.vi, vi||{});
+}
+function t(k, params){
+  var s=(I18N_IX[IX_LANG] && I18N_IX[IX_LANG][k]) || I18N_IX.de[k] || k;
+  if(params) Object.keys(params).forEach(function(p){ s=s.split('{'+p+'}').join(params[p]); });
+  return s;
+}
+function setLang(l){
+  if(l!=='de' && l!=='vi') return;
+  IX_LANG=l; localStorage.setItem('ix_lang', l);
+  applyLang();
+}
+// Ruft zusätzlich zum data-i18n-Scan die Render-Funktion des jeweils gerade
+// sichtbaren Panels erneut auf (nur das aktive Panel - alle anderen rendern
+// beim nächsten Öffnen/sw() ohnehin neu). Liste wächst mit, sobald ein Panel
+// auf t() umgestellt wird (siehe Kommentar je Eintrag).
+function applyLang(){
+  document.querySelectorAll('[data-i18n]').forEach(function(el){ el.innerHTML=t(el.getAttribute('data-i18n')); });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach(function(el){ el.placeholder=t(el.getAttribute('data-i18n-placeholder')); });
+  document.querySelectorAll('[data-i18n-title]').forEach(function(el){ el.title=t(el.getAttribute('data-i18n-title')); });
+  document.querySelectorAll('.lang-btn').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-lang')===IX_LANG); });
+  if(typeof populateDropdowns==='function'){ try{ populateDropdowns(); }catch(e){} }
+  var active=document.querySelector('.panel.active');
+  var activeId=active ? active.id.replace('panel-','') : null;
+  if(__IX_PANEL_RERENDER[activeId]){ try{ __IX_PANEL_RERENDER[activeId](); }catch(e){ console.warn('applyLang rerender', activeId, e); } }
+}
+// Panel-ID -> Funktion, die das Panel mit der aktuellen Sprache neu zeichnet
+// (nur nötig für Panels, deren Inhalt per innerHTML-String gebaut wird, nicht
+// für reines data-i18n-Markup). Wird Zug um Zug befüllt.
+var __IX_PANEL_RERENDER = {};
+// Rahmen: Header, Login-Gate, Navigation (immer sichtbar, unabhängig vom Tab).
+ixAddI18n({
+  header_sub:'Sushi Circle Gastronomie GmbH · <span style="opacity:.6">v6.9</span>',
+  ix_update_avail:'🔄 Neue Version verfügbar.',
+  ix_update_btn:'Jetzt aktualisieren',
+  ix_login_title:'🔐 Manager-Login',
+  ix_login_info:'Bitte mit deinem Firebase-Manager-Konto anmelden, um die App zu nutzen.',
+  ix_login_email:'E-Mail',
+  ix_login_pass:'Passwort',
+  ix_login_btn:'🔐 Anmelden',
+  ix_login_waiting:'🔐 Bitte mit dem Manager-Konto anmelden (E-Mail/Passwort).',
+  nav_krank:'Krankmeldung', nav_belege:'Belege', nav_we:'Waren&shy;eingang',
+  nav_tk:'Theke-Check', nav_ug:'Umlagerung', nav_inspektion:'Inspektionen',
+  nav_urlaub:'Urlaubs&shy;antrag', nav_stunden:'Stunden&shy;nachweis', nav_dt:'D-Ticket',
+  nav_emp:'Mitarbeiter', nav_av:'Änderungs&shy;vereinb.', nav_news:'Mitteilungen',
+  nav_settings:'Einstellungen', nav_dienstplan:'Dienstplan', nav_km:'Kilometer&shy;stand',
+  nav_inventur:'Inventur', nav_radar:'Filial Radar',
+  ix_refresh_title:'Seite neu laden — holt überall den neuesten Stand (z.B. wenn woanders ein Urlaub storniert wurde)',
+  ix_refresh_btn:'🔄 Aktualisieren',
+  err_prefix:'Fehler: ',
+  ix_all_filialen:'Alle Filialen', ix_all_status:'Alle Status',
+  ix_emp_placeholder:'— Mitarbeiter wählen —', ix_select_placeholder:'— Auswählen —'
+}, {
+  header_sub:'Sushi Circle Gastronomie GmbH · <span style="opacity:.6">v6.9</span>',
+  ix_update_avail:'🔄 Có phiên bản mới.',
+  ix_update_btn:'Cập nhật ngay',
+  ix_login_title:'🔐 Đăng nhập quản lý',
+  ix_login_info:'Vui lòng đăng nhập bằng tài khoản Firebase quản lý để dùng app.',
+  ix_login_email:'E-Mail',
+  ix_login_pass:'Mật khẩu',
+  ix_login_btn:'🔐 Đăng nhập',
+  ix_login_waiting:'🔐 Vui lòng đăng nhập bằng tài khoản quản lý (E-Mail/Mật khẩu).',
+  nav_krank:'Báo ốm', nav_belege:'Hóa đơn', nav_we:'Hàng hóa',
+  nav_tk:'Theke-Check', nav_ug:'Chuyển hàng', nav_inspektion:'Kiểm tra',
+  nav_urlaub:'Đơn nghỉ phép', nav_stunden:'Bảng giờ công', nav_dt:'Vé D-Ticket',
+  nav_emp:'Nhân viên', nav_av:'Thỏa thuận HĐ', nav_news:'Thông báo',
+  nav_settings:'Cài đặt', nav_dienstplan:'Lịch làm việc', nav_km:'Số Km xe',
+  nav_inventur:'Kiểm kho', nav_radar:'Filial Radar',
+  ix_refresh_title:'Tải lại trang — cập nhật mới nhất ở mọi nơi (vd: khi nơi khác vừa hủy 1 đơn nghỉ phép)',
+  ix_refresh_btn:'🔄 Tải lại',
+  err_prefix:'Lỗi: ',
+  ix_all_filialen:'Tất cả các Filiale', ix_all_status:'Tất cả trạng thái',
+  ix_emp_placeholder:'— Chọn nhân viên —', ix_select_placeholder:'— Chọn —'
+});
+// Krankmeldung (panel-krank)
+ixAddI18n({
+  kr_live_title:'📨 Krankmeldungen (Live)',
+  kr_live_info:'Krankmeldungen aus der Mitarbeiter-App erscheinen hier sofort — inkl. Foto der Krankschreibung. Nach Bearbeitung bitte löschen (Gesundheitsdaten).',
+  kr_fwd_title:'Krankmeldung weiterleiten',
+  kr_no_sig:'Kein Ký erforderlich',
+  kr_fwd_info:'Formular ausfüllen → E-Mail-Entwurf erscheint automatisch → In Mail-App öffnen und Attest anhängen.',
+  kr_lbl_emp:'Mitarbeiter', kr_emp_placeholder:'— Mitarbeiter wählen —',
+  kr_lbl_name_manual:'Name (manuell)', kr_lbl_pid:'Personalnummer', kr_lbl_fil:'Filiale / Standort',
+  kr_lbl_von:'Krank von', kr_lbl_bis:'Voraussichtlich bis', kr_lbl_attest:'Ärztliches Attest (Erinnerung)',
+  kr_drop_text:'Datei hier ablegen oder klicken', kr_drop_hint:'JPG, PNG oder PDF',
+  kr_lbl_an:'An:', kr_btn_copy:'📋 Kopieren', kr_btn_mail:'✉️ Mail-App', kr_btn_share:'📤 Teilen + Attest',
+  kr_none:'Keine offenen Krankmeldungen.', kr_view_photo:'Foto ansehen', kr_no_photo:'kein<br>Foto',
+  kr_no_region:'ohne Region', kr_no_region_hint:'Diese Meldung wurde ohne Region gespeichert und wird deshalb in beiden Gebieten angezeigt.',
+  kr_sick_since:'Krank:', kr_btn_to_mail:'In E-Mail übernehmen', kr_done_mark:'übernommen',
+  kr_photo:'Foto', kr_btn_resolved:'Erledigt',
+  kr_confirm_delete:'Krankmeldung von {name} als erledigt löschen?', kr_deleted:'Gelöscht'
+}, {
+  kr_live_title:'📨 Báo ốm (trực tiếp)',
+  kr_live_info:'Báo ốm từ app nhân viên hiện ngay ở đây - kèm ảnh giấy khám bệnh. Sau khi xử lý xong vui lòng xóa (dữ liệu sức khỏe).',
+  kr_fwd_title:'Chuyển tiếp báo ốm',
+  kr_no_sig:'Không cần ký',
+  kr_fwd_info:'Điền form → bản nháp email tự xuất hiện → mở trong app Mail và đính kèm giấy khám bệnh.',
+  kr_lbl_emp:'Nhân viên', kr_emp_placeholder:'— Chọn nhân viên —',
+  kr_lbl_name_manual:'Tên (nhập tay)', kr_lbl_pid:'Mã nhân viên', kr_lbl_fil:'Filiale / Địa điểm',
+  kr_lbl_von:'Ốm từ ngày', kr_lbl_bis:'Dự kiến đến ngày', kr_lbl_attest:'Giấy khám bệnh (nhắc nhở)',
+  kr_drop_text:'Thả file vào đây hoặc bấm để chọn', kr_drop_hint:'JPG, PNG hoặc PDF',
+  kr_lbl_an:'Đến:', kr_btn_copy:'📋 Sao chép', kr_btn_mail:'✉️ Mail-App', kr_btn_share:'📤 Chia sẻ + đính kèm',
+  kr_none:'Không có báo ốm nào đang chờ.', kr_view_photo:'Xem ảnh', kr_no_photo:'không<br>có ảnh',
+  kr_no_region:'không có vùng', kr_no_region_hint:'Báo ốm này được lưu không gắn vùng nên hiện ở cả 2 khu vực.',
+  kr_sick_since:'Ốm:', kr_btn_to_mail:'Đưa vào email', kr_done_mark:'đã đưa vào email',
+  kr_photo:'Ảnh', kr_btn_resolved:'Đã xong',
+  kr_confirm_delete:'Xóa báo ốm của {name} vì đã xử lý xong?', kr_deleted:'Đã xóa'
+});
+// Belege (panel-belege)
+ixAddI18n({
+  bl_title:'🧾 Belege der Mitarbeiter',
+  bl_info:'Mitarbeiter laden Kassenbons hier hoch. Workflow: <strong>Eingereicht</strong> → <strong>In Skovik hochgeladen</strong> (Rückerstattung beantragt) → <strong>Überwiesen</strong> (an Mitarbeiter bezahlt). Der Mitarbeiter bestätigt den Erhalt selbst; der Beleg bleibt hier zur Dokumentation sichtbar. Vor der Überweisung kann ein Beleg mit Grund <strong>abgelehnt</strong> werden (z.B. Frist abgelaufen) — der Grund wird dem Mitarbeiter direkt in der App angezeigt.',
+  bl_btn_dl_all:'Alle offenen Belege herunterladen', bl_btn_skovik:'📤 Automatisch in Skovik hochladen',
+  bl_sum_open:'Offen (angezeigt): {amount} € · {count} Beleg(e)',
+  bl_sec_new:'Chưa xử lý (Eingereicht)', bl_sec_skovik:'In Skovik hochgeladen', bl_sec_paid:'Überwiesen / abgeschlossen',
+  bl_st_new:'Eingereicht', bl_st_skovik:'In Skovik hochgeladen', bl_st_paid:'Überwiesen',
+  bl_st_confirmed:'Bestätigt vom Mitarbeiter', bl_st_rejected:'Abgelehnt',
+  bl_nothing_to_pay:'Aktuell nichts zu überweisen.',
+  bl_th_emp:'Mitarbeiter', bl_th_fil:'Filiale', bl_th_pay:'Zahlungsweg', bl_th_sum:'Summe',
+  bl_btn_mark_paid:'Als überwiesen markieren',
+  bl_confirm_mark_paid:'{name}: {amount} € für {count} Beleg(e) als überwiesen markieren?',
+  bl_marked_paid:'Als überwiesen markiert',
+  bl_btn_reject:'Ablehnen', bl_wait_confirm:'Warte auf Bestätigung MA', bl_done:'Abgeschlossen',
+  bl_revert_title:'zurück auf Eingereicht', bl_btn_revert:'Zurücksetzen',
+  bl_status_updated:'Status aktualisiert',
+  bl_reject_prompt:'Grund für die Ablehnung (wird dem Mitarbeiter angezeigt):',
+  bl_reject_need_reason:'Bitte einen Grund angeben.', bl_rejected_toast:'Beleg abgelehnt', bl_reverted_toast:'Zurückgesetzt',
+  bl_payout_title:'💰 Auszahlungsübersicht',
+  bl_payout_info:'Summe je Mitarbeiter aus allen Belegen mit Status <strong>In Skovik hochgeladen</strong> (erfolgreich hochgeladen, von dir nicht abgelehnt, noch nicht überwiesen) — Beträge wie vom Mitarbeiter selbst beim Einreichen angegeben.'
+}, {
+  bl_title:'🧾 Hóa đơn của nhân viên',
+  bl_info:'Nhân viên tải hóa đơn thu ngân lên đây. Quy trình: <strong>Đã gửi</strong> → <strong>Đã gửi Skovik</strong> (đã yêu cầu hoàn tiền) → <strong>Đã thanh toán</strong> (đã trả nhân viên). Nhân viên tự xác nhận đã nhận; hóa đơn vẫn hiện ở đây để lưu lại. Trước khi thanh toán có thể <strong>từ chối</strong> kèm lý do (vd: hết hạn) - lý do sẽ hiện trực tiếp cho nhân viên trong app.',
+  bl_btn_dl_all:'Tải tất cả hóa đơn đang chờ', bl_btn_skovik:'📤 Tự động tải lên Skovik',
+  bl_sum_open:'Đang chờ (hiện tại): {amount} € · {count} hóa đơn',
+  bl_sec_new:'Chưa xử lý (Đã gửi)', bl_sec_skovik:'Đã gửi Skovik', bl_sec_paid:'Đã thanh toán / xong',
+  bl_st_new:'Đã gửi', bl_st_skovik:'Đã gửi Skovik', bl_st_paid:'Đã thanh toán',
+  bl_st_confirmed:'Nhân viên đã xác nhận', bl_st_rejected:'Đã từ chối',
+  bl_nothing_to_pay:'Hiện không có gì cần thanh toán.',
+  bl_th_emp:'Nhân viên', bl_th_fil:'Filiale', bl_th_pay:'Cách thanh toán', bl_th_sum:'Tổng',
+  bl_btn_mark_paid:'Đánh dấu đã thanh toán',
+  bl_confirm_mark_paid:'{name}: đánh dấu {amount} € cho {count} hóa đơn là đã thanh toán?',
+  bl_marked_paid:'Đã đánh dấu thanh toán',
+  bl_btn_reject:'Từ chối', bl_wait_confirm:'Chờ nhân viên xác nhận', bl_done:'Đã xong',
+  bl_revert_title:'đưa về Đã gửi', bl_btn_revert:'Hoàn tác',
+  bl_status_updated:'Đã cập nhật trạng thái',
+  bl_reject_prompt:'Lý do từ chối (sẽ hiện cho nhân viên):',
+  bl_reject_need_reason:'Vui lòng nhập lý do.', bl_rejected_toast:'Đã từ chối hóa đơn', bl_reverted_toast:'Đã hoàn tác',
+  bl_payout_title:'💰 Tổng quan thanh toán',
+  bl_payout_info:'Tổng tiền mỗi nhân viên từ tất cả hóa đơn ở trạng thái <strong>Đã gửi Skovik</strong> (đã tải lên thành công, chưa bị từ chối, chưa thanh toán) - số tiền do chính nhân viên nhập khi gửi.'
+});
+
 // ─── STORAGE ─────────────────────────────────────────────────
 function loadEmps() { try { return JSON.parse(localStorage.getItem('sc_emps') || '[]'); } catch(e) { return []; } }
 function saveEmps(arr) { localStorage.setItem('sc_emps', JSON.stringify(arr)); }
@@ -1864,7 +2033,7 @@ function populateDropdowns() {
     var sel = document.getElementById(id);
     if(!sel) return;
     var cur = sel.value;
-    sel.innerHTML = '<option value="">— Mitarbeiter wählen —</option>';
+    sel.innerHTML = '<option value="">'+t('ix_emp_placeholder')+'</option>';
     emps.forEach(function(e,i) {
       var opt = document.createElement('option');
       opt.value = i;
@@ -1876,7 +2045,7 @@ function populateDropdowns() {
   // DT dropdown
   var dtSel = document.getElementById('dt-add-sel');
   if(dtSel) {
-    dtSel.innerHTML = '<option value="">— Auswählen —</option>';
+    dtSel.innerHTML = '<option value="">'+t('ix_select_placeholder')+'</option>';
     emps.forEach(function(e,i) {
       var opt = document.createElement('option');
       opt.value = i;
@@ -3421,7 +3590,7 @@ var AV_FONT_DT  = 22;  // datum
 function avPopulateDropdown() {
   var emps = loadEmps().filter(function(e){return e.active!==false;});
   var sel = document.getElementById('av-emp');
-  sel.innerHTML = '<option value="">— Mitarbeiter wählen —</option>';
+  sel.innerHTML = '<option value="">'+t('ix_emp_placeholder')+'</option>';
   emps.forEach(function(e,i){
     var opt = document.createElement('option');
     opt.value = i;
@@ -6025,7 +6194,7 @@ function fbInit(onReady){
         fbManager=false; activeRegion=null; __managerRegions=[];
         regionRenderSwitcher();
         authGateShow();
-        fbPendingCardShow('🔐 Bitte mit dem Manager-Konto anmelden (E-Mail/Passwort).', '#B7860B');
+        fbPendingCardShow(t('ix_login_waiting'), '#B7860B');
         var st=document.getElementById('fb-login-stat');
         if(st){ st.textContent='Nicht angemeldet.'; st.style.color='#6B6860'; }
       }
@@ -7411,25 +7580,26 @@ function krRender(){
   if(!card||!list) return;
   card.style.display='block';
   if(cnt) cnt.textContent=fbKrank.length;
-  if(!fbKrank.length){ list.innerHTML='<div style="color:#6B6860;font-size:13px;padding:6px 0">Keine offenen Krankmeldungen.</div>'; return; }
+  if(!fbKrank.length){ list.innerHTML='<div style="color:#6B6860;font-size:13px;padding:6px 0">'+t('kr_none')+'</div>'; return; }
   list.innerHTML=fbKrank.map(function(k){
     var d=k.d;
     var dt=d.created?new Date(d.created).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';
     return '<div style="display:flex;gap:12px;align-items:flex-start;padding:10px;border:1px solid #E8E4E0;border-left:4px solid #C0392B;border-radius:6px;margin-bottom:8px;flex-wrap:wrap">'
-      +(d.img?'<img src="'+d.img+'" style="width:84px;height:84px;object-fit:cover;border-radius:6px;border:1px solid #E8E4E0;cursor:pointer" onclick="krOpenImg(\''+k.docId+'\')" title="Foto ansehen">':'<div style="width:84px;height:84px;display:flex;align-items:center;justify-content:center;background:#F5F3F0;border-radius:6px;font-size:11px;color:#6B6860;text-align:center">kein<br>Foto</div>')
+      +(d.img?'<img src="'+d.img+'" style="width:84px;height:84px;object-fit:cover;border-radius:6px;border:1px solid #E8E4E0;cursor:pointer" onclick="krOpenImg(\''+k.docId+'\')" title="'+t('kr_view_photo')+'">':'<div style="width:84px;height:84px;display:flex;align-items:center;justify-content:center;background:#F5F3F0;border-radius:6px;font-size:11px;color:#6B6860;text-align:center">'+t('kr_no_photo')+'</div>')
       +'<div style="flex:1;min-width:170px"><strong>'+(d.name||'?')+'</strong> · '+(d.filiale||'')
-      +(k.orphan?' <span style="background:#FFF7E6;border:1px solid #F0C070;color:#8A5A00;border-radius:4px;padding:1px 5px;font-size:11px;font-weight:600" title="Diese Meldung wurde ohne Region gespeichert und wird deshalb in beiden Gebieten angezeigt.">⚠️ ohne Region</span>':'')+'<br>'
-      +'<span style="font-size:13px;color:#6B6860">Krank: '+fmtDate(d.from)+(d.to?' – '+fmtDate(d.to):'')+'</span><br>'
+      +(k.orphan?' <span style="background:#FFF7E6;border:1px solid #F0C070;color:#8A5A00;border-radius:4px;padding:1px 5px;font-size:11px;font-weight:600" title="'+t('kr_no_region_hint')+'">⚠️ '+t('kr_no_region')+'</span>':'')+'<br>'
+      +'<span style="font-size:13px;color:#6B6860">'+t('kr_sick_since')+' '+fmtDate(d.from)+(d.to?' – '+fmtDate(d.to):'')+'</span><br>'
       +'<span style="font-size:12px;color:#6B6860">'+dt+'</span></div>'
       +'<div style="display:flex;flex-direction:column;gap:6px">'
-      +'<button class="btn btn-sm" style="background:#1A5276;color:#fff;border-color:#1A5276" onclick="krToMail(\''+k.docId+'\')">📋 In E-Mail übernehmen</button>'
-      +(d.sentAt?'<span style="font-size:11px;color:#1E8449;font-weight:700;text-align:center">✓ übernommen</span>':'')
-      +(d.img?'<button class="btn btn-sm" onclick="krOpenImg(\''+k.docId+'\')">🖼 Foto ansehen</button>':'')
-      +(d.img?'<button class="btn btn-sm" onclick="krDownload(\''+k.docId+'\')">💾 Foto</button>':'')
-      +'<button class="btn btn-sm" style="color:#C0392B;border-color:#C0392B" onclick="krDelete(\''+k.docId+'\')">🗑 Erledigt</button>'
+      +'<button class="btn btn-sm" style="background:#1A5276;color:#fff;border-color:#1A5276" onclick="krToMail(\''+k.docId+'\')">📋 '+t('kr_btn_to_mail')+'</button>'
+      +(d.sentAt?'<span style="font-size:11px;color:#1E8449;font-weight:700;text-align:center">✓ '+t('kr_done_mark')+'</span>':'')
+      +(d.img?'<button class="btn btn-sm" onclick="krOpenImg(\''+k.docId+'\')">🖼 '+t('kr_view_photo')+'</button>':'')
+      +(d.img?'<button class="btn btn-sm" onclick="krDownload(\''+k.docId+'\')">💾 '+t('kr_photo')+'</button>':'')
+      +'<button class="btn btn-sm" style="color:#C0392B;border-color:#C0392B" onclick="krDelete(\''+k.docId+'\')">🗑 '+t('kr_btn_resolved')+'</button>'
       +'</div></div>';
   }).join('');
 }
+__IX_PANEL_RERENDER.krank = krRender;
 function krFind(id){ return fbKrank.find(function(x){return x.docId===id;}); }
 function krImgFilename(k){
   return 'Krankschreibung_'+((k.d.name||'x').replace(/\s+/g,'_'))+'_'+(k.d.from||'')+'.jpg';
@@ -7444,8 +7614,8 @@ function krDownload(id){
 }
 function krDelete(id){
   var k=krFind(id); if(!k) return;
-  if(!confirm('Krankmeldung von '+(k.d.name||'?')+' als erledigt löschen?')) return;
-  k.ref.delete().then(function(){ toast('🗑 Gelöscht'); }).catch(function(e){ alert('Fehler: '+e.message); });
+  if(!confirm(t('kr_confirm_delete', {name:k.d.name||'?'}))) return;
+  k.ref.delete().then(function(){ toast('🗑 '+t('kr_deleted')); }).catch(function(e){ alert(t('err_prefix')+e.message); });
 }
 
 // ════════ BELEGE (Hóa đơn hoàn ứng, Live aus Mitarbeiter-App) ════════
@@ -7474,15 +7644,15 @@ function blPopulateFilFilter(){
   var cur=sel.value;
   var set={}; fbBelege.forEach(function(b){ if(b.d.filiale) set[b.d.filiale]=1; });
   var fils=Object.keys(set).sort();
-  sel.innerHTML='<option value="">Alle Filialen</option>'+fils.map(function(f){return '<option value="'+f+'">'+f+'</option>';}).join('');
+  sel.innerHTML='<option value="">'+t('ix_all_filialen')+'</option>'+fils.map(function(f){return '<option value="'+f+'">'+f+'</option>';}).join('');
   if(cur && set[cur]) sel.value=cur;
 }
 function blStatusMeta(st){
-  if(st==='new') return {c:'#B7791F',bg:'#FFF7E6',txt:'Eingereicht'};
-  if(st==='skovik') return {c:'#1A5276',bg:'#EAF2F8',txt:'In Skovik hochgeladen'};
-  if(st==='paid') return {c:'#1E8449',bg:'#EAFAF1',txt:'Überwiesen'};
-  if(st==='confirmed') return {c:'#6B6860',bg:'#F5F3F0',txt:'Bestätigt vom Mitarbeiter'};
-  if(st==='rejected') return {c:'#C0392B',bg:'#FBEAE7',txt:'Abgelehnt'};
+  if(st==='new') return {c:'#B7791F',bg:'#FFF7E6',txt:t('bl_st_new')};
+  if(st==='skovik') return {c:'#1A5276',bg:'#EAF2F8',txt:t('bl_st_skovik')};
+  if(st==='paid') return {c:'#1E8449',bg:'#EAFAF1',txt:t('bl_st_paid')};
+  if(st==='confirmed') return {c:'#6B6860',bg:'#F5F3F0',txt:t('bl_st_confirmed')};
+  if(st==='rejected') return {c:'#C0392B',bg:'#FBEAE7',txt:t('bl_st_rejected')};
   return {c:'#6B6860',bg:'#F5F3F0',txt:st};
 }
 // Gruppiert alle status:'skovik'-Belege (erfolgreich hochgeladen, nicht
@@ -7495,7 +7665,7 @@ function blPayoutSummary(){
   if(!box) return;
   var open=fbBelege.filter(function(b){ return b.d.status==='skovik'; });
   if(cnt) cnt.textContent=open.length;
-  if(!open.length){ box.innerHTML='<div style="color:#6B6860;font-size:13px;padding:6px 0">Aktuell nichts zu überweisen.</div>'; return; }
+  if(!open.length){ box.innerHTML='<div style="color:#6B6860;font-size:13px;padding:6px 0">'+t('bl_nothing_to_pay')+'</div>'; return; }
   var byEmp={};
   open.forEach(function(b){
     var d=b.d, key=d.empId||d.empName||'?';
@@ -7508,7 +7678,7 @@ function blPayoutSummary(){
   // eine lange IBAN/PayPal-Kontaktadresse in blPayRow() die Kartenbreite
   // (Rückmeldung t.duong 01.10.2026: "Auszahlungsübersicht ... tràn viền").
   box.innerHTML='<div style="overflow-x:auto;-webkit-overflow-scrolling:touch"><table style="width:100%;border-collapse:collapse;font-size:13px">'
-    +'<tr style="border-bottom:2px solid #E8E4E0;text-align:left"><th style="padding:6px 8px">Mitarbeiter</th><th style="padding:6px 8px">Filiale</th><th style="padding:6px 8px">Zahlungsweg</th><th style="padding:6px 8px;text-align:right">Summe</th><th style="padding:6px 8px"></th></tr>'
+    +'<tr style="border-bottom:2px solid #E8E4E0;text-align:left"><th style="padding:6px 8px">'+t('bl_th_emp')+'</th><th style="padding:6px 8px">'+t('bl_th_fil')+'</th><th style="padding:6px 8px">'+t('bl_th_pay')+'</th><th style="padding:6px 8px;text-align:right">'+t('bl_th_sum')+'</th><th style="padding:6px 8px"></th></tr>'
     +rows.map(function(r){
       var v=r.v;
       return '<tr style="border-bottom:1px solid #F0EEE9">'
@@ -7516,7 +7686,7 @@ function blPayoutSummary(){
         +'<td style="padding:6px 8px;color:#6B6860;max-width:160px;overflow-wrap:anywhere">'+uglXmlEscape(v.filiale)+'</td>'
         +'<td style="padding:6px 8px">'+blPayRow(v)+'</td>'
         +'<td style="padding:6px 8px;text-align:right;font-weight:700;white-space:nowrap">'+v.sum.toFixed(2)+' € <span style="font-weight:400;color:#6B6860">('+v.ids.length+')</span></td>'
-        +'<td style="padding:6px 8px"><button class="btn btn-sm" style="background:#1E8449;color:#fff;border-color:#1E8449;white-space:nowrap" onclick="blPayoutMarkPaid(\''+r.key.replace(/'/g,"\\'")+'\')">💸 Als überwiesen markieren</button></td>'
+        +'<td style="padding:6px 8px"><button class="btn btn-sm" style="background:#1E8449;color:#fff;border-color:#1E8449;white-space:nowrap" onclick="blPayoutMarkPaid(\''+r.key.replace(/'/g,"\\'")+'\')">💸 '+t('bl_btn_mark_paid')+'</button></td>'
         +'</tr>';
     }).join('')
     +'</table></div>';
@@ -7526,11 +7696,11 @@ function blPayoutMarkPaid(empKey){
   if(!open.length) return;
   var empName=open[0].d.empName||'?';
   var sum=open.reduce(function(s,b){ return s+(b.d.amount||0); },0);
-  if(!confirm(empName+': '+sum.toFixed(2)+' € für '+open.length+' Beleg(e) als überwiesen markieren?')) return;
+  if(!confirm(t('bl_confirm_mark_paid', {name:empName, amount:sum.toFixed(2), count:open.length}))) return;
   var batch=fbDb.batch();
   var now=new Date().toISOString();
   open.forEach(function(b){ batch.update(b.ref, {status:'paid', paidAt:now}); });
-  batch.commit().then(function(){ toast('✓ Als überwiesen markiert'); }).catch(function(e){ alert('Fehler: '+e.message); });
+  batch.commit().then(function(){ toast('✓ '+t('bl_marked_paid')); }).catch(function(e){ alert(t('err_prefix')+e.message); });
 }
 // Baut EINE Beleg-Karte (vorher inline in blRenderAdmin(), jetzt eigene
 // Funktion, weil sie jetzt sowohl von den Monats-Untergruppen als auch
@@ -7540,22 +7710,22 @@ function blItemCardHtml(b){
   var dt=d.createdAt?new Date(d.createdAt).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';
   var actions='';
   if(d.status==='new'){
-    actions+='<button class="btn btn-sm" style="background:#1A5276;color:#fff;border-color:#1A5276" onclick="blSetStatus(\''+b.docId+'\',\'skovik\')">✅ In Skovik hochgeladen</button>';
-    actions+='<button class="btn btn-sm" style="color:#C0392B;border-color:#C0392B" onclick="blReject(\''+b.docId+'\')">❌ Ablehnen</button>';
+    actions+='<button class="btn btn-sm" style="background:#1A5276;color:#fff;border-color:#1A5276" onclick="blSetStatus(\''+b.docId+'\',\'skovik\')">✅ '+t('bl_st_skovik')+'</button>';
+    actions+='<button class="btn btn-sm" style="color:#C0392B;border-color:#C0392B" onclick="blReject(\''+b.docId+'\')">❌ '+t('bl_btn_reject')+'</button>';
   } else if(d.status==='skovik'){
-    actions+='<button class="btn btn-sm" style="background:#1E8449;color:#fff;border-color:#1E8449" onclick="blSetStatus(\''+b.docId+'\',\'paid\')">💸 Überwiesen</button>';
-    actions+='<button class="btn btn-sm" style="color:#C0392B;border-color:#C0392B" onclick="blReject(\''+b.docId+'\')">❌ Ablehnen</button>';
+    actions+='<button class="btn btn-sm" style="background:#1E8449;color:#fff;border-color:#1E8449" onclick="blSetStatus(\''+b.docId+'\',\'paid\')">💸 '+t('bl_st_paid')+'</button>';
+    actions+='<button class="btn btn-sm" style="color:#C0392B;border-color:#C0392B" onclick="blReject(\''+b.docId+'\')">❌ '+t('bl_btn_reject')+'</button>';
   }
-  else if(d.status==='paid') actions+='<span style="font-size:11px;color:#1E8449;font-weight:700;text-align:center">Warte auf Bestätigung MA</span>';
-  else if(d.status==='confirmed') actions+='<span style="font-size:11px;color:#1E8449;font-weight:700;text-align:center">✓ Abgeschlossen</span>';
-  else if(d.status==='rejected') actions+='<button class="btn btn-sm" onclick="blRevertReject(\''+b.docId+'\')" title="zurück auf Eingereicht">↩ Zurücksetzen</button>';
-  actions+=(d.img?'<button class="btn btn-sm" onclick="blOpenImg(\''+b.docId+'\')">🖼 Foto ansehen</button>':'');
+  else if(d.status==='paid') actions+='<span style="font-size:11px;color:#1E8449;font-weight:700;text-align:center">'+t('bl_wait_confirm')+'</span>';
+  else if(d.status==='confirmed') actions+='<span style="font-size:11px;color:#1E8449;font-weight:700;text-align:center">✓ '+t('bl_done')+'</span>';
+  else if(d.status==='rejected') actions+='<button class="btn btn-sm" onclick="blRevertReject(\''+b.docId+'\')" title="'+t('bl_revert_title')+'">↩ '+t('bl_btn_revert')+'</button>';
+  actions+=(d.img?'<button class="btn btn-sm" onclick="blOpenImg(\''+b.docId+'\')">🖼 '+t('kr_view_photo')+'</button>':'');
   var rejectNote=(d.status==='rejected'&&d.rejectReason)?('<div style="margin-top:4px;font-size:12px;color:#C0392B;overflow-wrap:anywhere">📝 '+uglXmlEscape(d.rejectReason)+'</div>'):'';
   // overflow-wrap:anywhere auf der Textspalte + min-width:0 (statt nur
   // min-width:170px) - ein langer, leerzeichenloser Artikelname in d.note
   // sprengte sonst die Karte nach rechts (Rückmeldung t.duong 01.10.2026).
   return '<div style="display:flex;gap:12px;align-items:flex-start;padding:10px;border:1px solid #E8E4E0;border-left:4px solid '+m.c+';border-radius:6px;margin-bottom:8px;flex-wrap:wrap;max-width:100%">'
-    +(d.img?'<img src="'+d.img+'" style="width:84px;height:84px;object-fit:cover;border-radius:6px;border:1px solid #E8E4E0;cursor:pointer;flex-shrink:0" onclick="blOpenImg(\''+b.docId+'\')" title="Foto ansehen">':'<div style="width:84px;height:84px;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:#F5F3F0;border-radius:6px;font-size:11px;color:#6B6860;text-align:center">kein<br>Foto</div>')
+    +(d.img?'<img src="'+d.img+'" style="width:84px;height:84px;object-fit:cover;border-radius:6px;border:1px solid #E8E4E0;cursor:pointer;flex-shrink:0" onclick="blOpenImg(\''+b.docId+'\')" title="'+t('kr_view_photo')+'">':'<div style="width:84px;height:84px;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:#F5F3F0;border-radius:6px;font-size:11px;color:#6B6860;text-align:center">'+t('kr_no_photo')+'</div>')
     +'<div style="flex:1;min-width:170px;max-width:100%;overflow-wrap:anywhere"><strong>'+uglXmlEscape(d.empName||'?')+'</strong> · '+uglXmlEscape(d.filiale||'')+'<br>'
     +'<span style="font-size:14px;font-weight:700">'+(d.amount?d.amount.toFixed(2)+' €':'—')+'</span> <span style="font-size:13px;color:#6B6860">'+uglXmlEscape(d.note||'')+'</span><br>'
     +blPayRow(d)
@@ -7622,12 +7792,13 @@ function blRenderAdmin(){
   var fertig=items.filter(function(b){return b.d.status==='paid'||b.d.status==='confirmed'||b.d.status==='rejected';});
   if(sum){
     var sumOpen=neu.concat(skov).reduce(function(s,b){return s+(b.d.amount||0);},0);
-    sum.textContent='Offen (angezeigt): '+sumOpen.toFixed(2)+' € · '+(neu.length+skov.length)+' Beleg(e)';
+    sum.textContent=t('bl_sum_open', {amount:sumOpen.toFixed(2), count:(neu.length+skov.length)});
   }
-  list.innerHTML = blSectionHtml('new','🆕 Chưa xử lý (Eingereicht)','#FFF7E6',neu,true)
-    + blSectionHtml('skovik','📤 Đã gửi Skovik','#EAF2F8',skov,true)
-    + blSectionHtml('paid','💸 Đã thanh toán / abgeschlossen','#EAFAF1',fertig,false);
+  list.innerHTML = blSectionHtml('new','🆕 '+t('bl_sec_new'),'#FFF7E6',neu,true)
+    + blSectionHtml('skovik','📤 '+t('bl_sec_skovik'),'#EAF2F8',skov,true)
+    + blSectionHtml('paid','💸 '+t('bl_sec_paid'),'#EAFAF1',fertig,false);
 }
+__IX_PANEL_RERENDER.belege = function(){ blPopulateFilFilter(); blRenderAdmin(); };
 function blFind(id){ return fbBelege.find(function(x){return x.docId===id;}); }
 /* Zeigt Zahlungsweg + Kopier-Button (fuer Banking-/PayPal-App) */
 function blPayRow(d){
@@ -7827,24 +7998,24 @@ function blSetStatus(id,status){
   var upd={status:status};
   if(status==='skovik') upd.skovikAt=new Date().toISOString();
   if(status==='paid') upd.paidAt=new Date().toISOString();
-  b.ref.update(upd).then(function(){ toast('✓ Status aktualisiert'); }).catch(function(e){ alert('Fehler: '+e.message); });
+  b.ref.update(upd).then(function(){ toast('✓ '+t('bl_status_updated')); }).catch(function(e){ alert(t('err_prefix')+e.message); });
 }
 // Auftrag t.duong 25.09.2026: Beleg ablehnen (z.B. Frist abgelaufen oder anderer
 // Grund) — der Grund wird frei eingetippt und dem Mitarbeiter direkt in der App
 // angezeigt (blRender()/blStatusMeta() in mitarbeiter.html), nicht per WhatsApp.
 function blReject(id){
   var b=blFind(id); if(!b) return;
-  var reason=prompt('Grund für die Ablehnung (wird dem Mitarbeiter angezeigt):','');
+  var reason=prompt(t('bl_reject_prompt'),'');
   if(reason===null) return; // Abbrechen gedrückt
-  if(!reason.trim()){ alert('Bitte einen Grund angeben.'); return; }
+  if(!reason.trim()){ alert(t('bl_reject_need_reason')); return; }
   b.ref.update({status:'rejected', rejectReason:reason.trim(), rejectedAt:new Date().toISOString()})
-    .then(function(){ toast('❌ Beleg abgelehnt'); }).catch(function(e){ alert('Fehler: '+e.message); });
+    .then(function(){ toast('❌ '+t('bl_rejected_toast')); }).catch(function(e){ alert(t('err_prefix')+e.message); });
 }
 function blRevertReject(id){
   var b=blFind(id); if(!b) return;
   var del=firebase.firestore.FieldValue.delete();
   b.ref.update({status:'new', rejectReason:del, rejectedAt:del})
-    .then(function(){ toast('↩ Zurückgesetzt'); }).catch(function(e){ alert('Fehler: '+e.message); });
+    .then(function(){ toast('↩ '+t('bl_reverted_toast')); }).catch(function(e){ alert(t('err_prefix')+e.message); });
 }
 
 // ════════ CYGNOLOGIC-REKLAMATION ASSISTENT (sync-cygnologic-lookup.js/-submit.js) ════════
@@ -8368,7 +8539,7 @@ function wePopulateFilFilter(){
   var cur=sel.value;
   var set={}; fbWareneingang.forEach(function(w){ if(w.d.filiale) set[w.d.filiale]=1; });
   var fils=Object.keys(set).sort();
-  sel.innerHTML='<option value="">Alle Filialen</option>'+fils.map(function(f){return '<option value="'+f+'">'+f+'</option>';}).join('');
+  sel.innerHTML='<option value="">'+t('ix_all_filialen')+'</option>'+fils.map(function(f){return '<option value="'+f+'">'+f+'</option>';}).join('');
   if(cur && set[cur]) sel.value=cur;
 }
 function weStatusMeta(st){
@@ -9219,7 +9390,7 @@ function isPopulateFilFilter(){
   var cur=sel.value;
   var set={}; fbInspektionen.forEach(function(w){ if(w.d.filiale) set[w.d.filiale]=1; });
   var fils=Object.keys(set).sort();
-  sel.innerHTML='<option value="">Alle Filialen</option>'+fils.map(function(f){return '<option value="'+f+'">'+f+'</option>';}).join('');
+  sel.innerHTML='<option value="">'+t('ix_all_filialen')+'</option>'+fils.map(function(f){return '<option value="'+f+'">'+f+'</option>';}).join('');
   if(cur && set[cur]) sel.value=cur;
 }
 function isFind(id){ return fbInspektionen.find(function(x){return x.docId===id;}); }
@@ -9303,7 +9474,7 @@ function fvPopulate(){
   var sel=document.getElementById('fv-emp'); if(!sel) return;
   var cur=sel.value;
   var emps=loadEmps().filter(function(e){return e.active!==false;});
-  sel.innerHTML='<option value="">— Mitarbeiter wählen —</option>';
+  sel.innerHTML='<option value="">'+t('ix_emp_placeholder')+'</option>';
   emps.forEach(function(e){
     var o=document.createElement('option'); o.value=''+e.id; o.textContent=e.name+'  ['+e.id+']'; sel.appendChild(o);
   });
@@ -9719,6 +9890,7 @@ function exportMaBundle(mode){
   }
 }
 
+applyLang(); // Sprache sofort anwenden, bevor überhaupt eingeloggt wird (Login-Gate-Text)
 fbBootStatus();
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
