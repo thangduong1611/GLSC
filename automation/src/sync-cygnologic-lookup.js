@@ -41,6 +41,9 @@ async function main() {
         empId: v.empId || null, empName: v.empName || null,
         filiale: v.filiale || null, region: v.region || null, marktNr: v.marktNr || null,
         auftragNr: v.auftragNr || null, auftragDatum: v.auftragDatum || null,
+        // etikettFoto (Lieferschein) ist seit 17.12.2026 EIN geteiltes Foto für
+        // die ganze Meldung statt pro Artikel (siehe mitarbeiter.html, cygSubmit).
+        etikettFoto: v.etikettFoto || null,
         items: v.items || [],
         originalNote: v.note || '',
         translatedNote,

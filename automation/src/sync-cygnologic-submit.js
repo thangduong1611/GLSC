@@ -70,9 +70,14 @@ async function main() {
       const current = await cyg.currentFotoStepArtikel(hub);
       const item = (current.code && byCode[current.code]) || match.items[i];
       console.log('  Fotos hochladen für', item.artikelCode, '…');
+      // etikettFoto (Lieferschein) ist seit 17.12.2026 EIN geteiltes Foto für
+      // die ganze Meldung (match.etikettFoto), nicht mehr pro Artikel - wird
+      // hier für JEDEN Artikel erneut hochgeladen, weil der Cygnologic Hub
+      // selbst weiterhin pro Artikel ein eigenes Etikettfoto-Feld zeigt
+      // (live bestätigt, siehe cygnologic-client.js).
       done = await cyg.uploadFotosForCurrentArticleAndContinue(hub, {
         produktFotoDataUrl: item.produktFoto || null,
-        etikettFotoDataUrl: item.etikettFoto || null,
+        etikettFotoDataUrl: match.etikettFoto || item.etikettFoto || null,
       });
     }
     if (!done) throw new Error('Zusammenfassung wurde nach dem Foto-Upload nicht erreicht.');

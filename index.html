@@ -8119,10 +8119,14 @@ function cygRenderCard(m, dupIds){
       +'</div>';
   }
   var items=d.items||[];
+  var etikettHtml='';
+  if(d.etikettFoto){
+    var safeEtikettSrc=d.etikettFoto.replace(/'/g,"\\'");
+    etikettHtml='<div style="margin-bottom:8px"><img src="'+d.etikettFoto+'" style="width:56px;height:56px;object-fit:cover;border-radius:6px;border:1px solid #E8E4E0;cursor:pointer" onclick="weOpenImg(\''+safeEtikettSrc+'\',\'Lieferschein\')" title="Lieferschein – klicken zum Vergrößern"> <span style="font-size:12px;color:var(--mut)">Lieferschein (für den ganzen Auftrag)</span></div>';
+  }
   var itemsHtml=items.map(function(it){
     var photos=[];
     if(it.produktFoto) photos.push({src:it.produktFoto,label:(it.artikelName||it.artikelCode||'Artikel')+' – Produktfoto'});
-    if(it.etikettFoto) photos.push({src:it.etikettFoto,label:(it.artikelName||it.artikelCode||'Artikel')+' – Lieferschein'});
     var thumbs=photos.map(function(p){
       var safeSrc=p.src.replace(/'/g,"\\'"), safeLabel=(p.label||'').replace(/'/g,"\\'");
       return '<img src="'+p.src+'" style="width:56px;height:56px;object-fit:cover;border-radius:6px;border:1px solid #E8E4E0;cursor:pointer;margin-right:4px" onclick="weOpenImg(\''+safeSrc+'\',\''+safeLabel+'\')" title="'+(p.label||'')+' – klicken zum Vergrößern">';
@@ -8150,6 +8154,7 @@ function cygRenderCard(m, dupIds){
     +'<div style="margin-bottom:6px"><strong>'+(d.empName||'?')+'</strong> · '+(d.filiale||'')+'<br>'
     +'<span style="font-size:12px;color:var(--mut)">Auftrag #'+(d.auftragNr||'?')+(d.auftragDatum?' · '+fmtDate(d.auftragDatum):'')+'</span></div>'
     +dupWarning
+    +etikettHtml
     +itemsHtml
     +translateWarning
     +'<label style="font-size:11px">Notiz (wird so im Cygnologic Hub eingetragen)</label><textarea id="cyg-note-'+id+'" rows="2">'+uglXmlEscape(d.translatedNote||d.originalNote||'')+'</textarea>'
