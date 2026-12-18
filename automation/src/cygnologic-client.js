@@ -276,10 +276,13 @@ async function readArtikelCandidates(hub) {
   for (const card of cards) {
     const text = (await card.innerText()).trim();
     const code = (text.match(/\b(AF[\w-]+)\b/) || [])[1];
-    const qty = (text.match(/(\d+)\s*(Stück|Kisten|Karton)\s*bestellt/) || [])[1];
+    // Gruppe 2 (Stück/Kisten/Karton) wird MIT gespeichert (einheit) - vorher
+    // verworfen, dadurch wusste mitarbeiter.html nie, ob "max 7" 7 Stück
+    // oder 7 Kisten/Karton bedeutet (Rückmeldung t.duong 17.12.2026).
+    const qtyMatch = text.match(/(\d+)\s*(Stück|Kisten|Karton)\s*bestellt/);
     if (!code) continue;
     const name = text.split('\n')[0].replace(/\s*(📷|Foto)\s*$/, '').trim();
-    out.push({ code, name, mengeBestellt: qty ? parseInt(qty, 10) : null, raw: text });
+    out.push({ code, name, mengeBestellt: qtyMatch ? parseInt(qtyMatch[1], 10) : null, einheit: qtyMatch ? qtyMatch[2] : null, raw: text });
   }
   return out;
 }
@@ -306,13 +309,20 @@ async function setMenge(hub, n) {
   const plusBtn = hub.locator('button[aria-label="mehr"]:visible').last();
   if (!(await plusBtn.count())) throw new Error('Mengen-Stepper nicht gefunden — wurde vorher ein Artikel ausgewählt?');
   const valueEl = plusBtn.locator('xpath=preceding-sibling::div[1]//*[contains(@class,"tabular-nums")]');
-  for (let guard = 0; guard < 50; guard++) {
+  // Jeder Klick bewegt den Stepper genau 1 Schritt in Richtung n (current
+  // wird jede Runde frisch gelesen, kein Überschießen möglich) - die nötige
+  // Klickzahl ist also höchstens n selbst (vom Startwert 0/1 aus). Live
+  // beobachtet (402286, 17.12.2026): bei großen Mengen wie 64 oder 180 riss
+  // das feste Limit von 50 den Vorgang vorzeitig ab, obwohl der Stepper
+  // einwandfrei reagierte - +20 Puffer für Verzögerungen, min. 60 wie vorher.
+  const maxGuard = Math.max(n + 20, 60);
+  for (let guard = 0; guard < maxGuard; guard++) {
     const current = parseInt((await valueEl.textContent() || '0').trim(), 10) || 0;
     if (current === n) return;
     await (current < n ? plusBtn : minusBtn).click();
     await hub.waitForTimeout(150);
   }
-  throw new Error('Menge konnte nicht auf ' + n + ' gesetzt werden (Stepper reagiert nicht wie erwartet).');
+  throw new Error('Menge konnte nicht auf ' + n + ' gesetzt werden nach ' + maxGuard + ' Versuchen (Stepper reagiert nicht wie erwartet).');
 }
 
 async function selectGrund(hub, grundLabel) {
