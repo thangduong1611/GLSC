@@ -678,6 +678,7 @@ window.onerror=function(msg,src,line){
     <div class="info" data-i18n="u_an_live_info">Vom Mitarbeiter ausgefüllte + unterschriebene Urlaubsanträge. „Übernehmen" füllt das Formular unten automatisch (inkl. Mitarbeiter-Unterschrift) — nur noch als Arbeitgeber unterschreiben → PDF erstellen.</div>
     <div id="an-live-status" style="font-size:13px;margin-bottom:8px;font-weight:600;display:none"></div>
     <div id="an-live-list"></div>
+    <div id="an-progress-list"></div>
     <div id="an-wait-list"></div>
     <div id="an-declined-list"></div>
   </div>
@@ -2227,7 +2228,7 @@ ixAddI18n({
   u_saving:'Speichere…', u_manual_added:'Urlaub für {name} eingetragen ({from}{toPart}). Unten als Arbeitgeber unterschreiben und an den Mitarbeiter senden, damit er gegenzeichnen kann.',
   u_toast_entered:'Urlaub eingetragen',
   u_an_no_access:'Kein Zugriff auf Anträge ({code}). In den Firestore-Regeln fehlt vermutlich der Block für „antrag".',
-  u_an_take_title:'Übernommen — verschwindet danach aus dieser Liste', u_an_take_btn:'Erledigt (übernehmen)',
+  u_an_take_title:'Füllt das Formular unten aus — wandert bis zum fertigen PDF in "Übernommen, noch nicht fertig"', u_an_take_btn:'Erledigt (übernehmen)',
   u_an_none_open:'Keine offenen Anträge.', u_an_waiting_sig:'📤 Warten auf Unterschrift des Mitarbeiters ({n})',
   u_an_sent_unsigned:'gesendet, noch nicht unterschrieben', u_an_withdraw:'Zurückziehen',
   u_an_declined_header:'Abgelehnt — Gegenvorschlag vom Mitarbeiter ({n})',
@@ -2235,6 +2236,11 @@ ixAddI18n({
   u_an_use_wish_title:'Wunschtermin ins Formular oben übernehmen, zum Prüfen und erneut senden', u_an_use_wish_btn:'Ins Formular übernehmen',
   u_an_newly_signed:'Neu unterschrieben', u_an_wish_taken_toast:'Wunschtermin ins Formular übernommen',
   u_an_confirm_delete:'Antrag von {name} löschen?',
+  u_an_in_progress_header:'Übernommen, noch nicht fertig — PDF fehlt noch ({n})',
+  u_an_taken_at:'Übernommen am {date}',
+  u_an_continue_btn:'Weiter bearbeiten', u_an_continue_title:'Lädt die Daten erneut ins Formular unten (z.B. nach Verbindungsabbruch)',
+  u_an_undo_btn:'Zurücklegen', u_an_undo_title:'Zurück in die offene Liste oben (falls doch nicht übernommen werden soll)',
+  u_an_undo_toast:'Zurückgelegt — erscheint wieder oben in der Liste',
   ix_email_copied:'E-Mail kopiert!', ix_copied:'Kopiert!', ix_empfaenger:'Empfänger',
   u_no_saved_sig:'Keine gespeicherte Unterschrift.', u_need_photo_first:'Bitte zuerst Foto hochladen.', u_need_sig_first:'Bitte zuerst Unterschrift zeichnen.',
   u_need_sig_placed:'Bitte zuerst Unterschrift platzieren.', u_pdf_creating:'PDF wird erstellt...', u_pdf_downloaded:'PDF heruntergeladen!', u_pdf_created:'PDF erstellt!',
@@ -2659,7 +2665,7 @@ ixAddI18n({
   u_saving:'Đang lưu…', u_manual_added:'Đã ghi nhận phép cho {name} ({from}{toPart}). Hãy ký với vai trò chủ sử dụng lao động ở form bên dưới rồi gửi cho nhân viên ký lại.',
   u_toast_entered:'Đã ghi nhận phép',
   u_an_no_access:'Không truy cập được Đơn ({code}). Có thể Firestore Rules còn thiếu phần „antrag".',
-  u_an_take_title:'Đã xử lý — sẽ biến mất khỏi danh sách này', u_an_take_btn:'Đã xong (nhận)',
+  u_an_take_title:'Điền dữ liệu vào form bên dưới — sẽ nằm ở mục "Đã nhận, chưa xong" cho đến khi tạo xong PDF', u_an_take_btn:'Đã xong (nhận)',
   u_an_none_open:'Không có đơn nào đang chờ.', u_an_waiting_sig:'📤 Đang chờ nhân viên ký ({n})',
   u_an_sent_unsigned:'đã gửi, chưa ký', u_an_withdraw:'Thu hồi',
   u_an_declined_header:'Bị từ chối — nhân viên đề xuất lại ({n})',
@@ -2667,6 +2673,11 @@ ixAddI18n({
   u_an_use_wish_title:'Đưa ngày đề xuất vào form phía trên để kiểm tra và gửi lại', u_an_use_wish_btn:'Đưa vào form',
   u_an_newly_signed:'Vừa ký', u_an_wish_taken_toast:'Đã đưa ngày đề xuất vào form',
   u_an_confirm_delete:'Xóa đơn của {name}?',
+  u_an_in_progress_header:'Đã nhận, chưa xong — còn thiếu PDF ({n})',
+  u_an_taken_at:'Đã nhận lúc {date}',
+  u_an_continue_btn:'Tiếp tục', u_an_continue_title:'Nạp lại dữ liệu vào form bên dưới (ví dụ sau khi mất mạng giữa chừng)',
+  u_an_undo_btn:'Đưa lại vào danh sách', u_an_undo_title:'Đưa lại vào danh sách chờ phía trên (nếu chưa muốn nhận)',
+  u_an_undo_toast:'Đã đưa lại vào danh sách — sẽ hiện lại ở trên',
   ix_email_copied:'Đã sao chép email!', ix_copied:'Đã sao chép!', ix_empfaenger:'Người nhận',
   u_no_saved_sig:'Chưa có chữ ký đã lưu.', u_need_photo_first:'Vui lòng tải ảnh lên trước.', u_need_sig_first:'Vui lòng ký tên trước.',
   u_need_sig_placed:'Vui lòng đặt chữ ký trước.', u_pdf_creating:'Đang tạo PDF...', u_pdf_downloaded:'Đã tải PDF!', u_pdf_created:'Đã tạo PDF!',
@@ -4584,6 +4595,10 @@ function uGeneratePDF() {
     status.textContent=t('u_pdf_downloaded');
     toast(t('u_pdf_created'));
     uLastCanvas=c; uLastName=name; uLastDate=heute;
+    // Erst jetzt ist der aus "Unterschriebene Anträge (Live)" übernommene
+    // Antrag wirklich fertig (siehe anCurrentRef-Kommentar oben) — markiert
+    // ihn als completedAt, damit er endgültig aus der Live-Liste verschwindet.
+    if(anCurrentRef){ anCurrentRef.update({completedAt:new Date().toISOString()}).catch(function(){}); anCurrentRef=null; }
   };
   img.src=URLAUB_IMG;
 }
@@ -8486,6 +8501,17 @@ function uManualAdd(){
 
 // ════════ UNTERSCHRIEBENE ANTRÄGE (Live aus Mitarbeiter-App) ════════
 var fbAntrag=[];
+// Bug gefunden 19.12.2026 (t.duong): anTake() setzte takenAt sofort und
+// endgültig, auch wenn importMaAntrag() danach aus irgendeinem Grund nicht zu
+// Ende kam (z.B. Netz weg mitten in der Bedienung) - der Antrag verschwand
+// dann komplett aus der Live-Liste, ohne dass je ein PDF erstellt wurde, und
+// war nur noch per Firestore-Konsole wiederzufinden. Fix: takenAt markiert nur
+// noch "in Bearbeitung" (eigene Zwischenliste mit Weiter/Zurücklegen-Knopf),
+// completedAt (gesetzt von uGeneratePDF() beim fertigen PDF) markiert "wirklich
+// fertig". Erst completedAt blendet den Antrag ganz aus - die
+// Duplikat-Vermeidung (nicht zweimal aus der offenen Liste übernehmen) bleibt
+// über takenAt erhalten.
+var anCurrentRef=null;
 function anShowStatus(msg,color){
   var card=document.getElementById('an-live-card'); if(card) card.style.display='block';
   fbSpinStatus(document.getElementById('an-live-status'), msg, color);
@@ -8526,6 +8552,11 @@ function anRender(){
   var offen=fbAntrag.filter(function(a){ return !a.d.takenAt && a.d.status!=='sent_by_hr' && a.d.status!=='declined_by_employee'; });
   var waiting=fbAntrag.filter(function(a){ return !a.d.takenAt && a.d.status==='sent_by_hr'; });
   var declined=fbAntrag.filter(function(a){ return !a.d.takenAt && a.d.status==='declined_by_employee'; });
+  // Übernommen (takenAt gesetzt), aber noch KEIN fertiges PDF (completedAt fehlt
+  // noch) — z.B. weil die Bedienung mitten in "Übernehmen" abgebrochen ist
+  // (Netz weg, Tab zu). declined_by_employee ausschließen: dort gehört takenAt
+  // zum Gegenvorschlag-Workflow (anUseDeclineDates), nie zu einem PDF.
+  var inProgress=fbAntrag.filter(function(a){ return a.d.takenAt && !a.d.completedAt && a.d.status!=='declined_by_employee'; });
   if(cnt) cnt.textContent=offen.length+declined.length;
   list.innerHTML = offen.length
     ? offen.map(function(a){
@@ -8548,6 +8579,22 @@ function anRender(){
           +'</div>';
       }).join('')
     : '<div style="color:#6B6860;font-size:13px;padding:6px 0">'+t('u_an_none_open')+'</div>';
+  var pbox=document.getElementById('an-progress-list');
+  if(pbox){
+    pbox.innerHTML = inProgress.length
+      ? '<div style="font-size:12px;font-weight:600;color:#8A5A00;margin:12px 0 6px">⏳ '+t('u_an_in_progress_header',{n:inProgress.length})+'</div>'
+        + inProgress.map(function(a){
+            var d=a.d;
+            var dt=d.takenAt?new Date(d.takenAt).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
+            return '<div style="display:flex;gap:10px;align-items:center;padding:8px 10px;border:1px dashed #C9A227;border-radius:6px;margin-bottom:6px;flex-wrap:wrap;background:#FFFBEF">'
+              +'<div style="flex:1;min-width:160px"><strong>'+(d.name||'?')+'</strong> · '+(d.filiale||'')+'<br>'
+              +'<span style="font-size:12px;color:#6B6860">'+fmtDate(d.von)+' – '+fmtDate(d.bis)+' · '+t('u_an_taken_at',{date:dt})+'</span></div>'
+              +'<button class="btn btn-sm" style="background:#1A5276;color:#fff;border-color:#1A5276" onclick="anTake(\''+a.docId+'\')" title="'+t('u_an_continue_title')+'">↺ '+t('u_an_continue_btn')+'</button>'
+              +'<button class="btn btn-sm" style="color:#8A5A00;border-color:#8A5A00" onclick="anUndoTake(\''+a.docId+'\')" title="'+t('u_an_undo_title')+'">↩ '+t('u_an_undo_btn')+'</button>'
+              +'</div>';
+          }).join('')
+      : '';
+  }
   var wbox=document.getElementById('an-wait-list');
   if(wbox){
     wbox.innerHTML = waiting.length
@@ -8585,7 +8632,17 @@ function anFind(id){ return fbAntrag.find(function(x){return x.docId===id;}); }
 function anTake(id){
   var a=anFind(id); if(!a) return;
   importMaAntrag(a.d);
+  anCurrentRef=a.ref;
   a.ref.update({takenAt:new Date().toISOString()}).catch(function(){});
+}
+// Legt einen versehentlich/abgebrochen übernommenen Antrag zurück in die
+// offene Liste (takenAt löschen) — Gegenstück zu anTake(), für den Fall dass
+// "Übernehmen" nie zu Ende geführt wurde (siehe Kommentar bei anCurrentRef).
+function anUndoTake(id){
+  var a=anFind(id); if(!a) return;
+  a.ref.update({takenAt:firebase.firestore.FieldValue.delete()})
+    .then(function(){ toast('↩ '+t('u_an_undo_toast')); })
+    .catch(function(e){ alert(t('err_prefix')+e.message); });
 }
 // Übernimmt den Gegenvorschlag des Mitarbeiters (declineFrom/declineTo) ins
 // obere Urlaub-Formular, damit der Gebietsleiter ihn prüfen, ggf. anpassen und
