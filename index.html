@@ -7653,6 +7653,17 @@ async function fbPublish(){
 }
 
 // ════════ FILIALEN_META (Region-fähige Filial-Stammdaten, ersetzt lokale-only Listen) ════════
+// Bug gefunden 21.12.2026 (t.duong, Theke-Check Baunatal "gesendet, aber beim
+// GL nicht angekommen"): die Marktsuche-CSV listet Ratio Baunatal unter ihrer
+// SushiTime-Nummer "611125" statt der echten Axonity-Kostenstelle "401125" -
+// genau derselbe Sonderfall wie MARKTNR_ALIASES in automation/src/branches.js
+// (dort schon für Welo-Sync berücksichtigt). Diese Übersetzung fehlte hier im
+// Browser komplett: filialen_meta landete unter der ID+dem Feld "611125",
+// während emps/theke_checks (über cygMarktNrFromFiliale in mitarbeiter.html,
+// das den Namen selbst parst) korrekt "401125" benutzen - die Filiale war
+// dadurch in Theke-Kalender/Urlaub/Dienstplan-Filialauswahl unter der falschen
+// Nummer gelistet und zeigte nie die unter "401125" abgelegten Daten.
+var FIL_MARKTNR_ALIASES={ '611125':'401125' };
 // Die Region einer BESTEHENDEN Filiale wird hier nie überschrieben — sonst kippt eine
 // Marktsuche-CSV, die beide Gebiete enthält, alle Filialen ins gerade offene Gebiet
 // (und damit auch Dienstplan-, Urlaubs- und Inventur-Zuordnung). Nur neu angelegte
@@ -7660,10 +7671,11 @@ async function fbPublish(){
 function filialenMetaWriteThrough(entries, region){
   if(!fbReady||!fbDb||!fbManager||!region) return;
   entries.forEach(function(e){
-    var nr=e.marktNr||fbSlug(e.name||''); if(!nr) return;
+    var marktNr=FIL_MARKTNR_ALIASES[e.marktNr]||e.marktNr||'';
+    var nr=marktNr||fbSlug(e.name||''); if(!nr) return;
     var ref=fbDb.collection('filialen_meta').doc(nr);
     ref.get().then(function(doc){
-      var payload={ name:e.name||'', marktNr:e.marktNr||'', plz:e.plz||'', ort:e.ort||'',
+      var payload={ name:e.name||'', marktNr:marktNr, plz:e.plz||'', ort:e.ort||'',
                     strasse:e.strasse||'', active:true, updatedAt:new Date().toISOString() };
       var vorhanden=doc.exists?(doc.data()||{}).region:null;
       payload.region = vorhanden || region;
