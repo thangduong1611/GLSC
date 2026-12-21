@@ -2345,9 +2345,19 @@ function tkcSelectFiliale(){
   tkcLoadFiliale();
 }
 function tkcLoadFiliale(){
-  if(!tkcActiveMarktNr||!fbReady||!fbDb) return;
+  var sess=maSession();
+  if(!tkcActiveMarktNr||!sess||!fbReady||!fbDb) return;
   var st=document.getElementById('tkc-status'); if(st) st.textContent='⏳';
-  fbDb.collection('theke_checks').where('marktNr','==',tkcActiveMarktNr).get().then(function(snap){
+  // Die theke_checks-Regel kann die isVizeForRegion()-Bedingung nur dann als
+  // erfüllt beweisen, wenn die Query selbst nach region filtert (genau wie
+  // index.html es bei tkBindRegion() schon tut) - eine Query nur nach
+  // marktNr lässt Firestore die Regel nicht auswerten und schlägt komplett
+  // mit "Missing or insufficient permissions" fehl, auch wenn jedes
+  // Ergebnis-Dokument tatsächlich zur eigenen Region gehören würde (live
+  // bestätigt 21.12.2026, t.duong: "Không tải được dữ liệu").
+  var q=fbDb.collection('theke_checks');
+  if(sess.region) q=q.where('region','==',sess.region);
+  q.where('marktNr','==',tkcActiveMarktNr).get().then(function(snap){
     var raw=[]; snap.forEach(function(doc){ raw.push({docId:doc.id, d:doc.data()||{}}); });
     tkcChecks=raw;
     if(st) st.textContent='';
