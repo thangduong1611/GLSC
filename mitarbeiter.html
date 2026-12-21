@@ -285,6 +285,7 @@ window.onerror=function(msg,src,line){
     <button class="app-ico" id="ico-nw" onclick="maNav('nw')"><span class="nw-dot" id="nw-dot"></span><span class="ico-e">📢</span><span class="ico-l" data-i18n="nav_nw">Infos</span></button>
     <button class="app-ico" id="ico-sl" onclick="maNav('sl')" style="display:none"><span class="ico-e">📋</span><span class="ico-l" data-i18n="nav_sl">Planung</span></button>
     <button class="app-ico" id="ico-im" onclick="maNav('im')" style="display:none"><span class="ico-e">📊</span><span class="ico-l" data-i18n="nav_im">Inventur-Stand</span></button>
+    <button class="app-ico" id="ico-tkc" onclick="maNav('tkc')" style="display:none"><span class="ico-e">📅</span><span class="ico-l" data-i18n="nav_tkc">Theke-Kalender</span></button>
     <button class="app-ico" id="ico-iv" onclick="maNav('iv')" style="display:none"><span class="nw-dot" id="iv-dot" style="display:none"></span><span class="ico-e">📦</span><span class="ico-l" data-i18n="nav_iv">Inventur</span></button>
   </div>
 </div>
@@ -707,6 +708,24 @@ window.onerror=function(msg,src,line){
       </div>
       <div id="im-status" style="font-size:13px;color:var(--mut);margin-bottom:10px;min-height:20px"></div>
       <div id="im-list"></div>
+    </div>
+  </div>
+
+  <!-- ── THEKE-KALENDER (nur Stellvertretung Gebietsleitung, nur lesend) ── -->
+  <div class="panel" id="p-tkc">
+    <div class="card">
+      <div class="card-title" data-i18n="tkc_title">📅 Theke-Kalender (alle Filialen)</div>
+      <p style="font-size:13px;color:var(--mut);margin:0 0 12px;line-height:1.5" data-i18n="tkc_info"></p>
+      <label data-i18n="lbl_fil">Filiale</label>
+      <select id="tkc-filiale" onchange="tkcSelectFiliale()"></select>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin:14px 0 8px">
+        <button class="btn" onclick="tkcMonthNav(-1)" style="width:42px;margin:0">‹</button>
+        <div id="tkc-month-label" style="font-weight:700;font-size:14px"></div>
+        <button class="btn" onclick="tkcMonthNav(1)" style="width:42px;margin:0">›</button>
+      </div>
+      <div id="tkc-status" style="font-size:13px;color:var(--mut);margin-bottom:8px;min-height:18px"></div>
+      <div id="tkc-grid" style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px"></div>
+      <div id="tkc-detail" style="margin-top:16px"></div>
     </div>
   </div>
 
@@ -1613,6 +1632,9 @@ function slInit(sess){
     if(btn) btn.style.display=slIsPlanner(sess)?'':'none';
     var ivb=document.getElementById('ico-im');
     if(ivb) ivb.style.display=sess.vize?'':'none';
+    var tkcb=document.getElementById('ico-tkc');
+    if(tkcb) tkcb.style.display=sess.vize?'':'none';
+    if(sess.vize) tkcPopulateFilSelect(sess);
     ivSetupFilPicker(sess);
     mzSetupPicker(sess);
     // sess.zweit ist jetzt sicher gesetzt (s.o.) - maStartZweitUrlaubListeners()
@@ -2286,6 +2308,139 @@ function imLoad(){
   }).catch(function(e){ st.textContent='⚠️ '+e.message; console.warn('im load', e); });
 }
 
+/* ════════════════════════════════════════════════
+   THEKE-KALENDER (nur Stellvertretung Gebietsleitung)
+   Dieselben Theke-Check-Fotos wie im Theke-Kalender der Gebietsleitung
+   (index.html, tkRenderCalendar()) — Auftrag t.duong 21.12.2026: "vize
+   cũng nhận được tất cả các ảnh của các tiệm giống như bên quản lý".
+   Bewusst nur lesend (keine Notiz-Pflege, siehe theke_checks.update in
+   firestore.rules — die bleibt dem echten Gebietsleiter vorbehalten) und
+   pro Filiale einzeln per .get() geladen statt als Live-Listener über die
+   ganze Region (mobiles Gerät/Datenvolumen, anders als bei der Desktop-
+   Gebietsleitung in index.html).
+   ════════════════════════════════════════════════ */
+var tkcChecks=[], tkcActiveMarktNr=null, tkcMonthY=null, tkcMonthM=null, tkcSelectedDate=null;
+function tkcPopulateFilSelect(sess){
+  var sel=document.getElementById('tkc-filiale'); if(!sel||!fbReady||!fbDb) return;
+  var q=fbDb.collection('filialen_meta');
+  if(sess.region) q=q.where('region','==',sess.region);
+  q.get().then(function(snap){
+    var opts=[];
+    snap.forEach(function(d){ var x=d.data()||{}; if(x.name && x.marktNr) opts.push({nr:x.marktNr, name:x.name}); });
+    opts.sort(function(a,b){ return a.name.localeCompare(b.name); });
+    sel.innerHTML=opts.map(function(o){ return '<option value="'+o.nr+'">'+o.name.replace(/</g,'&lt;')+'</option>'; }).join('');
+    if(opts.length){
+      sel.value=opts[0].nr; tkcActiveMarktNr=opts[0].nr;
+      var now=new Date(); tkcMonthY=now.getFullYear(); tkcMonthM=now.getMonth();
+      tkcLoadFiliale();
+    }
+  }).catch(function(e){ console.warn('tkc fil picker', e); });
+}
+function tkcSelectFiliale(){
+  var sel=document.getElementById('tkc-filiale'); if(!sel) return;
+  tkcActiveMarktNr=sel.value||null;
+  tkcSelectedDate=null;
+  var now=new Date(); tkcMonthY=now.getFullYear(); tkcMonthM=now.getMonth();
+  document.getElementById('tkc-detail').innerHTML='';
+  tkcLoadFiliale();
+}
+function tkcLoadFiliale(){
+  if(!tkcActiveMarktNr||!fbReady||!fbDb) return;
+  var st=document.getElementById('tkc-status'); if(st) st.textContent='⏳';
+  fbDb.collection('theke_checks').where('marktNr','==',tkcActiveMarktNr).get().then(function(snap){
+    var raw=[]; snap.forEach(function(doc){ raw.push({docId:doc.id, d:doc.data()||{}}); });
+    tkcChecks=raw;
+    if(st) st.textContent='';
+    tkcRenderCalendar();
+    if(tkcSelectedDate) tkcSelectDay(tkcSelectedDate);
+  }).catch(function(e){
+    console.warn('theke_checks (vize)', e);
+    tkcChecks=[];
+    if(st) st.textContent=t('tkc_load_fail');
+    tkcRenderCalendar();
+  });
+}
+function tkcOnShow(){
+  var sess=maSession(); if(!sess||!sess.vize) return;
+  if(!tkcActiveMarktNr){ tkcPopulateFilSelect(sess); return; }
+  tkcLoadFiliale();
+}
+function tkcDateStr(y,m,d){ return y+'-'+('0'+(m+1)).slice(-2)+'-'+('0'+d).slice(-2); }
+function tkcMonthNav(delta){
+  var d=new Date(tkcMonthY, tkcMonthM+delta, 1);
+  tkcMonthY=d.getFullYear(); tkcMonthM=d.getMonth();
+  tkcSelectedDate=null;
+  document.getElementById('tkc-detail').innerHTML='';
+  tkcRenderCalendar();
+}
+function tkcFmtTime(ts){
+  if(!ts) return '';
+  var d=(typeof ts.toDate==='function')?ts.toDate():new Date(ts);
+  return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);
+}
+function tkcRenderCalendar(){
+  var grid=document.getElementById('tkc-grid'); if(!grid) return;
+  var lbl=document.getElementById('tkc-month-label'); if(lbl) lbl.textContent=MA_MON[tkcMonthM]+' '+tkcMonthY;
+  var todayStr=tkcDateStr(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
+  var byDate={};
+  tkcChecks.forEach(function(c){ (byDate[c.d.date]=byDate[c.d.date]||[]).push(c); });
+  var first=new Date(tkcMonthY, tkcMonthM, 1);
+  var startOffset=(first.getDay()+6)%7; // Mo=0
+  var daysInMonth=new Date(tkcMonthY, tkcMonthM+1, 0).getDate();
+  var cells=[];
+  for(var i=0;i<startOffset;i++) cells.push(null);
+  for(var dd=1;dd<=daysInMonth;dd++) cells.push(dd);
+  while(cells.length%7!==0) cells.push(null);
+  var wd=MA_WD;
+  grid.innerHTML=[wd[1],wd[2],wd[3],wd[4],wd[5],wd[6],wd[0]].map(function(h){return '<div style="font-size:10.5px;color:var(--mut);text-align:center">'+h+'</div>';}).join('')
+    + cells.map(function(day){
+      if(!day) return '<div></div>';
+      var dateStr=tkcDateStr(tkcMonthY,tkcMonthM,day);
+      var entries=byDate[dateStr]||[];
+      var isToday=dateStr===todayStr;
+      var dots=entries.map(function(c){
+        var full=c.d.open && c.d.close;
+        var color=full?'var(--grn)':(dateStr===todayStr?'var(--blu)':'var(--red)');
+        var bg=full?'var(--grn-bg)':(dateStr===todayStr?'var(--blu-bg)':'var(--red-l)');
+        var init=(c.d.empName||'?').split(' ').map(function(p){return p[0];}).join('').slice(0,2).toUpperCase();
+        return '<span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:'+bg+';color:'+color+';font-size:7.5px;font-weight:700;text-align:center;line-height:14px;margin:1px">'+init+'</span>';
+      }).join('');
+      return '<div onclick="tkcSelectDay(\''+dateStr+'\')" style="min-height:46px;border-radius:6px;padding:4px;font-size:10.5px;border:1px solid '+(isToday?'var(--blu)':'var(--brd)')+';background:var(--surf);cursor:'+(entries.length?'pointer':'default')+'">'
+        +'<div style="font-weight:'+(isToday?'700':'400')+'">'+day+'</div>'
+        +'<div style="display:flex;flex-wrap:wrap">'+dots+'</div></div>';
+    }).join('');
+}
+function tkcSelectDay(dateStr){
+  tkcSelectedDate=dateStr;
+  var entries=tkcChecks.filter(function(c){ return c.d.date===dateStr; });
+  var box=document.getElementById('tkc-detail'); if(!box) return;
+  if(!entries.length){ box.innerHTML='<div style="font-size:13px;color:var(--mut)">'+t('tkc_no_photos_day',{date:dateStr})+'</div>'; return; }
+  var html='<div style="font-size:13px;font-weight:600;margin-bottom:10px">'+dateStr+'</div>';
+  entries.forEach(function(c){
+    var d=c.d;
+    html+='<div style="padding:8px 0;border-top:1px solid var(--brd)">';
+    html+='<div style="font-size:13px;font-weight:600;margin-bottom:6px">'+(d.empName||'?')+'</div>';
+    html+='<div style="display:flex;gap:16px;flex-wrap:wrap">';
+    ['open','close'].forEach(function(slot){
+      var s=d[slot];
+      var note=d[slot+'Note'];
+      html+='<div style="font-size:12px;max-width:160px">'
+        +'<div style="color:var(--mut);margin-bottom:4px">'+(slot==='open'?t('tk_lbl_open'):t('tk_lbl_close'))+'</div>';
+      if(s){
+        html+='<img src="'+s.url+'" style="width:64px;height:64px;object-fit:cover;border-radius:6px;border:1px solid var(--brd);cursor:pointer" onclick="window.open(\''+s.url+'\',\'_blank\')"><div style="color:var(--grn);font-weight:600;margin-top:4px">'+tkcFmtTime(s.at)+'</div>';
+      } else if(note){
+        html+='<div style="color:var(--mut)">✓ '+t('tkc_explained')+'</div>'
+          +'<div style="font-size:11px;margin-top:2px;word-break:break-word">'+(note.text||'').replace(/</g,'&lt;')+'</div>';
+      } else {
+        html+='<div style="color:var(--red)">'+t('tkc_missing')+'</div>';
+      }
+      html+='</div>';
+    });
+    html+='</div></div>';
+  });
+  box.innerHTML=html;
+}
+
 /* Wochengitter rendern */
 // Vertragsstunden/Woche je Mitarbeiter (emp_welo.sollStd, vom täglichen
 // Welo-Abgleich befuellt - siehe automation/src/sync-welo-personal.js) -
@@ -2844,6 +2999,7 @@ de:{_name:'Deutsch',
  cyg_max_items:'Maximal 3 Artikel pro Meldung – bitte weitere Probleme separat melden.',cyg_sent:'✓ Reklamation gemeldet – dein Gebietsleiter prüft sie.',cyg_fail:'Fehler: ',
  nav_tk:'Theke-Check', tk_title:'📸 Theke-Check',tk_info:'Jeden Tag bei Schichtbeginn und -ende ein Foto der Theke aufnehmen – ersetzt die bisherigen WhatsApp-Fotos. Kamera direkt öffnen, vorher ansehen, bei Bedarf neu aufnehmen – erst nach „Senden" ist das Foto für diesen Zeitpunkt fest.',
  tk_lbl_open:'Schichtbeginn',tk_lbl_close:'Schichtende',tk_shoot:'Foto aufnehmen',tk_retake:'Neu aufnehmen',tk_send:'Senden',tk_locked:'Gesendet, keine Änderung mehr möglich',tk_offline_wait:'Kein Netz – wird automatisch gesendet, sobald wieder Empfang da ist.',tk_fail:'Fehler: ',
+ nav_tkc:'Theke-Kalender',tkc_title:'📅 Theke-Kalender (alle Filialen)',tkc_info:'Überblick über die Theke-Check-Fotos aller Filialen deiner Region – nur zur Ansicht, wie bei der Gebietsleitung.',tkc_no_photos_day:'Keine Fotos am {date}.',tkc_missing:'fehlt',tkc_explained:'Erklärt',tkc_load_fail:'⚠️ Daten konnten nicht geladen werden.',
  nav_ug:'Umlagerung',ug_title:'🔄 Umlagerung',
  ug_info:'Hast du Ware informell aus einer anderen Filiale mitgenommen (z.B. weil dort etwas fehlte)? Bitte hier melden, damit nichts vergessen wird — dein Gebietsleiter überträgt es monatlich in die Umlagerungsliste.',
  nav_is:'Inspektion',is_title:'🔍 Inspektion-Fotos',is_info:'Fotos für die nächste Inspektion (Mitti/SafetyCulture) direkt hier hochladen — dein Gebietsleiter trägt sie dann drüben ein. Fotos desselben Tages landen automatisch zusammen.',
@@ -3003,6 +3159,7 @@ vi:{_name:'Tiếng Việt',
  cyg_max_items:'Tối đa 3 mặt hàng/báo cáo – vui lòng báo riêng cho các lỗi khác.',cyg_sent:'✓ Đã gửi báo lỗi – Gebietsleiter sẽ kiểm tra.',cyg_fail:'Lỗi: ',
  nav_tk:'Theke-Check', tk_title:'📸 Theke-Check',tk_info:'Mỗi ngày chụp 1 ảnh quầy (Theke) lúc đầu ca và 1 ảnh lúc cuối ca – thay cho ảnh gửi qua WhatsApp trước đây. Mở thẳng camera, xem lại trước, chụp lại nếu muốn – chỉ khi bấm "Gửi" ảnh mới được chốt, không sửa lại được nữa.',
  tk_lbl_open:'Đầu ca',tk_lbl_close:'Cuối ca',tk_shoot:'Chụp ảnh',tk_retake:'Chụp lại',tk_send:'Gửi',tk_locked:'Đã gửi, không sửa lại được nữa',tk_offline_wait:'Không có mạng – sẽ tự động gửi khi có mạng trở lại.',tk_fail:'Lỗi: ',
+ nav_tkc:'Lịch Theke-Check',tkc_title:'📅 Lịch Theke-Check (tất cả các tiệm)',tkc_info:'Xem ảnh Theke-Check của tất cả các tiệm trong khu vực – chỉ xem, giống như bên quản lý.',tkc_no_photos_day:'Không có ảnh nào ngày {date}.',tkc_missing:'chưa có',tkc_explained:'Đã giải thích',tkc_load_fail:'⚠️ Không tải được dữ liệu.',
  nav_ug:'Chuyển hàng',ug_title:'🔄 Chuyển hàng giữa tiệm',
  nav_is:'Kiểm tra',is_title:'🔍 Ảnh kiểm tra (Inspektion)',is_info:'Tải ảnh cho đợt kiểm tra (Mitti/SafetyCulture) ngay tại đây - Gebietsleiter sẽ nhập vào bên đó sau. Ảnh chụp cùng ngày sẽ tự gộp vào cùng 1 đợt.',
  is_status_open:'Hôm nay đang mở: đã tải {n} ảnh.',is_status_none:'Hôm nay chưa có đợt kiểm tra nào - ảnh đầu tiên sẽ tự tạo đợt mới.',is_photo_ok:'✓ Đã tải ảnh lên',is_del_confirm:'Bạn có chắc muốn xóa ảnh này?',is_fail:'Lỗi: ',
@@ -3162,6 +3319,7 @@ en:{_name:'English',
  cyg_max_items:'Maximum 3 items per report – please report other problems separately.',cyg_sent:'✓ Complaint submitted – your area manager will review it.',cyg_fail:'Error: ',
  nav_tk:'Theke-Check', tk_title:'📸 Counter check',tk_info:'Take one photo of the counter at the start and one at the end of every shift – replaces the previous WhatsApp photos. Opens the camera directly, lets you review it first, and allows retaking – only after "Send" is the photo for that time locked in.',
  tk_lbl_open:'Shift start',tk_lbl_close:'Shift end',tk_shoot:'Take photo',tk_retake:'Retake',tk_send:'Send',tk_locked:'Sent, can no longer be changed',tk_offline_wait:'No connection – will send automatically once back online.',tk_fail:'Error: ',
+ nav_tkc:'Counter calendar',tkc_title:'📅 Counter check calendar (all stores)',tkc_info:'Overview of the counter-check photos for every store in your region – view only, same as the area manager sees.',tkc_no_photos_day:'No photos on {date}.',tkc_missing:'missing',tkc_explained:'Explained',tkc_load_fail:'⚠️ Could not load data.',
  nav_ug:'Stock Transfer',ug_title:'🔄 Stock Transfer',
  nav_is:'Inspection',is_title:'🔍 Inspection photos',is_info:'Upload photos for the next inspection (Mitti/SafetyCulture) right here — your area manager enters them over there afterwards. Photos from the same day are grouped together automatically.',
  is_status_open:'Open today: {n} photo(s) uploaded.',is_status_none:'No inspection started today yet — the first photo starts one automatically.',is_photo_ok:'✓ Photo uploaded',is_del_confirm:'Really delete this photo?',is_fail:'Error: ',
@@ -3321,6 +3479,7 @@ th:{_name:'ไทย',
  cyg_max_items:'สูงสุด 3 รายการต่อการแจ้ง – ปัญหาอื่นกรุณาแจ้งแยก',cyg_sent:'✓ ส่งการแจ้งปัญหาแล้ว – ผู้จัดการพื้นที่จะตรวจสอบ',cyg_fail:'ข้อผิดพลาด: ',
  nav_tk:'Theke-Check', tk_title:'📸 เช็คเคาน์เตอร์',tk_info:'ถ่ายรูปเคาน์เตอร์ 1 รูปตอนเริ่มกะและ 1 รูปตอนจบกะทุกวัน – แทนที่รูปที่เคยส่งทาง WhatsApp เปิดกล้องโดยตรง ดูตัวอย่างก่อนได้ ถ่ายใหม่ได้ – เมื่อกด "ส่ง" แล้วเท่านั้นที่รูปจะถูกล็อก แก้ไขไม่ได้อีก',
  tk_lbl_open:'เริ่มกะ',tk_lbl_close:'จบกะ',tk_shoot:'ถ่ายรูป',tk_retake:'ถ่ายใหม่',tk_send:'ส่ง',tk_locked:'ส่งแล้ว แก้ไขไม่ได้อีก',tk_offline_wait:'ไม่มีสัญญาณ – จะส่งอัตโนมัติเมื่อมีสัญญาณอีกครั้ง',tk_fail:'ข้อผิดพลาด: ',
+ nav_tkc:'ปฏิทินเคาน์เตอร์',tkc_title:'📅 ปฏิทินเช็คเคาน์เตอร์ (ทุกสาขา)',tkc_info:'ภาพรวมรูปเช็คเคาน์เตอร์ของทุกสาขาในเขตของคุณ – ดูอย่างเดียว เหมือนฝั่งผู้จัดการเขต',tkc_no_photos_day:'ไม่มีรูปในวันที่ {date}',tkc_missing:'ยังไม่มี',tkc_explained:'ชี้แจงแล้ว',tkc_load_fail:'⚠️ โหลดข้อมูลไม่สำเร็จ',
  nav_ug:'โอนย้ายสินค้า',ug_title:'🔄 โอนย้ายสินค้าระหว่างสาขา',
  nav_is:'ตรวจสอบ',is_title:'🔍 รูปถ่ายตรวจสอบ',is_info:'อัปโหลดรูปถ่ายสำหรับการตรวจสอบครั้งถัดไป (Mitti/SafetyCulture) ได้ที่นี่เลย - Gebietsleiter จะนำไปกรอกในระบบนั้นภายหลัง รูปที่ถ่ายวันเดียวกันจะถูกรวมเข้าด้วยกันอัตโนมัติ',
  is_status_open:'วันนี้เปิดอยู่: อัปโหลดแล้ว {n} รูป',is_status_none:'วันนี้ยังไม่มีการตรวจสอบ - รูปแรกจะเริ่มสร้างรอบใหม่ให้อัตโนมัติ',is_photo_ok:'✓ อัปโหลดรูปแล้ว',is_del_confirm:'ต้องการลบรูปนี้จริงหรือไม่?',is_fail:'ข้อผิดพลาด: ',
@@ -3480,6 +3639,7 @@ zh:{_name:'中文',
  cyg_max_items:'每次反馈最多3个商品 – 其他问题请单独反馈。',cyg_sent:'✓ 反馈已提交 – 区域经理会审核。',cyg_fail:'错误:',
  nav_tk:'Theke-Check', tk_title:'📸 柜台检查',tk_info:'每天在班次开始和结束时各拍一张柜台照片 – 取代以前通过WhatsApp发送的照片。直接打开相机,拍完可以先预览,需要的话可以重拍 – 只有点击"发送"后,这张照片才会被锁定,无法再更改。',
  tk_lbl_open:'上班时',tk_lbl_close:'下班时',tk_shoot:'拍照',tk_retake:'重拍',tk_send:'发送',tk_locked:'已发送,无法再更改',tk_offline_wait:'无网络 – 恢复网络后会自动发送。',tk_fail:'错误:',
+ nav_tkc:'柜台日历',tkc_title:'📅 柜台检查日历（所有门店）',tkc_info:'查看你所在区域所有门店的柜台检查照片——仅供查看，和区域经理看到的一样。',tkc_no_photos_day:'{date} 当天没有照片。',tkc_missing:'缺失',tkc_explained:'已说明',tkc_load_fail:'⚠️ 数据加载失败。',
  nav_ug:'调货',ug_title:'🔄 门店间调货',
  nav_is:'检查',is_title:'🔍 检查照片',is_info:'在这里直接上传下次检查（Mitti/SafetyCulture）用的照片 - 区域经理之后会录入到那边系统。同一天拍的照片会自动归为一组。',
  is_status_open:'今天进行中：已上传 {n} 张照片。',is_status_none:'今天还没有检查记录 - 第一张照片会自动开始一个新的记录。',is_photo_ok:'✓ 照片已上传',is_del_confirm:'确定要删除这张照片吗？',is_fail:'错误：',
@@ -3916,7 +4076,7 @@ function maShowApp(sess){
   }
 }
 function maNav(t){
-  ['tk','dp','ul','kr','bl','av','nw','sl','im','iv','we','ug','is'].forEach(function(x){
+  ['tk','dp','ul','kr','bl','av','nw','sl','im','tkc','iv','we','ug','is'].forEach(function(x){
     var p=document.getElementById('p-'+x);
     var ic=document.getElementById('ico-'+x);
     if(p) p.classList.toggle('active',x===t);
@@ -3931,6 +4091,7 @@ function maNav(t){
   if(t==='nw'){maNewsMarkRead();}
   if(t==='sl'){slLoadPlan();}
   if(t==='im'){imOnShow();}
+  if(t==='tkc'){tkcOnShow();}
   if(t==='iv'){ivRender();}
   if(t==='we'){weRenderItems();weUpdateBudget();cygOnShow();}
   if(t==='ug'){ugOnShow();}

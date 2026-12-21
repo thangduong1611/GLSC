@@ -51,6 +51,18 @@ service cloud.firestore {
     function isOwnEmp(empId) {
       return ownPid() != null && ownPid() == empId;
     }
+    // Vize (Stellvertretung Gebietsleitung) ist ein emps-Feld, kein eigener
+    // Auth-Mechanismus — die eigene Personalnummer (ownPid()) wird dafür
+    // einmal gegen emps/{pid} nachgeschlagen (wie managerRegions() oben,
+    // ebenfalls automatisch gecacht innerhalb einer Regel-Auswertung).
+    function vizeEmp() {
+      return (isAuthed() && ownPid() != null && exists(/databases/$(database)/documents/emps/$(ownPid())))
+        ? get(/databases/$(database)/documents/emps/$(ownPid())).data
+        : null;
+    }
+    function isVizeForRegion(r) {
+      return vizeEmp() != null && vizeEmp().get('vize', false) == true && vizeEmp().get('region', null) == r;
+    }
 
     // ══════════════════════════════════════════════════════════
     // REGION-MAPPING (new)
@@ -462,8 +474,12 @@ service cloud.firestore {
     // Wiederholung mehr" serverseitig durch, nicht nur in der UI.
     match /theke_checks/{id} {
       allow create: if isOwnEmp(request.resource.data.empId);
-      allow get: if isManagerForRegion(docRegion(resource.data)) || isOwnEmp(resource.data.empId);
-      allow list: if isManagerForRegion(resource.data.region);
+      // Vize sieht dieselben Fotos wie der Gebietsleiter (Auftrag t.duong
+      // 21.12.2026: "vize cũng nhận được tất cả các ảnh ... giống như bên
+      // quản lý") — nur lesend, Notiz-Pflege (update unten) bleibt beim
+      // echten Gebietsleiter vorbehalten.
+      allow get: if isManagerForRegion(docRegion(resource.data)) || isOwnEmp(resource.data.empId) || isVizeForRegion(docRegion(resource.data));
+      allow list: if isManagerForRegion(resource.data.region) || isVizeForRegion(resource.data.region);
       // .get(key, null) statt .open/.close direkt (wie docRegion() oben) —
       // ein direkter Feldzugriff auf einen (noch) fehlenden Schlüssel wird
       // in Firestore-Regeln sonst zum Auswertungsfehler, nicht zu null.
