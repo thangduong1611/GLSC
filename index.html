@@ -464,6 +464,7 @@ window.onerror=function(msg,src,line){
     <div class="btn-row">
       <button class="btn" onclick="cygRun()" id="cyg-run-btn" style="flex:1;justify-content:center" data-i18n="we_cyg_btn_translate">🔄 Übersetzungen neu laden</button>
       <button class="btn" onclick="cygOrdersSyncRun()" id="cyg-orders-sync-btn" style="flex:1;justify-content:center" data-i18n="we_cyg_btn_orders_sync">📋 Auftrags-Katalog aktualisieren</button>
+      <button class="btn" onclick="cygOrdersSyncAllRun()" id="cyg-orders-sync-all-btn" style="flex:1;justify-content:center" data-i18n="we_cyg_btn_orders_sync_all">🔄 Alle Filialen der Region aktualisieren</button>
     </div>
     <div id="cyg-stat" style="font-size:12px;margin-top:8px;color:var(--mut)"></div>
     <div id="cyg-list" style="margin-top:10px"></div>
@@ -1921,7 +1922,7 @@ ixAddI18n({
 ixAddI18n({
   we_cyg_title:'📦 Cygnologic-Reklamation Assistent',
   we_cyg_info:'Mitarbeiter melden Lieferprobleme beim Kartoffel-Kuhn-Webshop direkt in der App und wählen dabei selbst den echten Auftrag + Artikel aus dem Cygnologic Hub. Hier die (automatisch übersetzte) Notiz prüfen/anpassen und einreichen — <strong>nichts wird ohne deine Freigabe im Cygnologic Hub erstellt.</strong>',
-  we_cyg_btn_translate:'🔄 Übersetzungen neu laden', we_cyg_btn_orders_sync:'📋 Auftrags-Katalog aktualisieren',
+  we_cyg_btn_translate:'🔄 Übersetzungen neu laden', we_cyg_btn_orders_sync:'📋 Auftrags-Katalog aktualisieren', we_cyg_btn_orders_sync_all:'🔄 Alle Filialen der Region aktualisieren',
   we_old_title:'🚚 Wareneingang-Reklamationen',
   we_old_info:'Zeitweise nicht genutzt (Mitarbeiter melden Lieferprobleme nur noch über die Cygnologic-Reklamation oben). Zeigt weiterhin alte/historische Meldungen. Bei jeder Meldung: <strong>📋 Text kopieren</strong> + <strong>⬇️ Fotos</strong> herunterladen, dann bei <a href="https://cms.schwan-asiafood.de/complaints" target="_blank" rel="noopener">cms.schwan-asiafood.de/complaints</a> einfügen und selbst absenden.',
   we_status_offen:'Offen', we_status_gemeldet:'Gemeldet', we_status_erledigt:'Erledigt',
@@ -1952,6 +1953,8 @@ ixAddI18n({
   we_cyg_orders_sync_prompt:'Kostenstelle (Markt-Nr.) der Filiale, deren Auftragsliste im Cygnologic Hub aktualisiert werden soll:',
   we_cyg_orders_sync_loading:'Lade Aufträge von {marktNr} aus dem Cygnologic Hub… (bis zu 3 Min.)',
   we_cyg_orders_sync_ok:'Auftragsliste von {marktNr} aktualisiert.',
+  we_cyg_orders_sync_all_loading:'Aktualisiere Auftragslisten aller Filialen der Region… (kann einige Minuten dauern)',
+  we_cyg_orders_sync_all_ok:'Auftragslisten aller Filialen der Region aktualisiert.',
   we_cyg_none_open:'Keine offenen Cygnologic-Meldungen.', we_cyg_submitting:'Wird gespeichert und eingereicht… (kann eine Minute dauern)',
   we_cyg_lieferschein_label:'Lieferschein', we_cyg_lieferschein_zoom_title:'Lieferschein – klicken zum Vergrößern',
   we_cyg_lieferschein_caption:'Lieferschein (für den ganzen Auftrag)',
@@ -1967,7 +1970,7 @@ ixAddI18n({
 }, {
   we_cyg_title:'📦 Trợ lý báo lỗi Cygnologic',
   we_cyg_info:'Nhân viên báo vấn đề giao hàng từ Kartoffel-Kuhn-Webshop trực tiếp trong app, tự chọn đúng đơn hàng + mặt hàng thật từ Cygnologic Hub. Ở đây kiểm tra/chỉnh sửa ghi chú (đã tự động dịch) rồi gửi đi — <strong>không gì được tạo trong Cygnologic Hub nếu chưa có sự đồng ý của bạn.</strong>',
-  we_cyg_btn_translate:'🔄 Tải lại bản dịch', we_cyg_btn_orders_sync:'📋 Cập nhật danh mục đơn hàng',
+  we_cyg_btn_translate:'🔄 Tải lại bản dịch', we_cyg_btn_orders_sync:'📋 Cập nhật danh mục đơn hàng', we_cyg_btn_orders_sync_all:'🔄 Cập nhật tất cả tiệm trong khu vực',
   we_old_title:'🚚 Báo lỗi hàng nhận (cũ)',
   we_old_info:'Tạm thời không dùng nữa (nhân viên chỉ còn báo lỗi giao hàng qua mục Cygnologic-Reklamation ở trên). Vẫn hiển thị các báo cáo cũ/lịch sử. Với mỗi báo cáo: tải <strong>📋 Sao chép văn bản</strong> + <strong>⬇️ Ảnh</strong>, rồi dán vào <a href="https://cms.schwan-asiafood.de/complaints" target="_blank" rel="noopener">cms.schwan-asiafood.de/complaints</a> và tự gửi.',
   we_status_offen:'Mở', we_status_gemeldet:'Đã báo', we_status_erledigt:'Đã xong',
@@ -1998,6 +2001,8 @@ ixAddI18n({
   we_cyg_orders_sync_prompt:'Mã kho (Markt-Nr.) của filiale cần cập nhật danh sách đơn hàng trong Cygnologic Hub:',
   we_cyg_orders_sync_loading:'Đang tải đơn hàng của {marktNr} từ Cygnologic Hub… (tối đa 3 phút)',
   we_cyg_orders_sync_ok:'Đã cập nhật danh sách đơn hàng của {marktNr}.',
+  we_cyg_orders_sync_all_loading:'Đang cập nhật danh sách đơn hàng của tất cả tiệm trong khu vực… (có thể mất vài phút)',
+  we_cyg_orders_sync_all_ok:'Đã cập nhật danh sách đơn hàng của tất cả tiệm trong khu vực.',
   we_cyg_none_open:'Không có báo lỗi Cygnologic nào đang mở.', we_cyg_submitting:'Đang lưu và gửi đi… (có thể mất 1 phút)',
   we_cyg_lieferschein_label:'Phiếu giao hàng', we_cyg_lieferschein_zoom_title:'Phiếu giao hàng – nhấn để phóng to',
   we_cyg_lieferschein_caption:'Phiếu giao hàng (chung cho cả đơn)',
@@ -9236,9 +9241,14 @@ function cygRun(){
 }
 // Lädt den Auftrags-Katalog (cygnologic_orders) einer einzelnen Filiale neu —
 // das lief bis 10.12.2026 automatisch 1x täglich per Cloud Scheduler für ALLE
-// Filialen (abgeschaltet, Auftrag t.duong: ~15 Min. Playwright-Laufzeit jeden
-// Tag, egal ob gebraucht). Bewusst NUR eine Filiale statt "alle" — ein Klick
-// auf "alle" würde genau die abgeschaltete Kostenstelle wieder reproduzieren.
+// Filialen (damals abgeschaltet, Auftrag t.duong: ~15 Min. Playwright-Laufzeit
+// jeden Tag, egal ob gebraucht). Der tägliche Cloud-Scheduler-Lauf für alle
+// Filialen läuft seit der Masterzugang-Umstellung (04.12.2026) inzwischen
+// wieder (schneller: 1 Login statt 31) — diese Funktion bleibt trotzdem
+// bewusst auf 1 Filiale beschränkt, für den gezielten Nachstoß einer
+// einzelnen Kostenstelle zwischendurch. Für "alle Filialen EINER Region auf
+// einmal" (ohne auf den nächsten 5-Uhr-Lauf zu warten) siehe
+// cygOrdersSyncAllRun() direkt darunter (Auftrag t.duong 22.12.2026).
 function cygOrdersSyncRun(){
   var syncUrl=REGION_SYNC_URL[activeRegion]; if(!syncUrl) return;
   var marktNr=(prompt(t('we_cyg_orders_sync_prompt'))||'').trim();
@@ -9255,6 +9265,27 @@ function cygOrdersSyncRun(){
       btn.disabled=false;
       if(!res.ok){ stat.textContent='⚠️ '+t('err_prefix')+(res.d.error||t('we_unknown_error')); stat.style.color='#C0392B'; return; }
       stat.textContent='✓ '+t('we_cyg_orders_sync_ok',{marktNr:marktNr}); stat.style.color='#1E8449';
+    }).catch(function(e){ btn.disabled=false; stat.textContent='⚠️ '+t('err_prefix')+e.message; stat.style.color='#C0392B'; });
+}
+// Aktualisiert alle Filialen der aktuell aktiven Region auf einmal (statt
+// jede Kostenstelle einzeln über cygOrdersSyncRun() eintippen zu müssen) —
+// kann mehrere Minuten dauern (bis zu 10 Min. serverseitiges Timeout, siehe
+// server.js), deshalb eigener Button/eigene Statusmeldung statt den
+// bestehenden Button mitzubenutzen.
+function cygOrdersSyncAllRun(){
+  var syncUrl=REGION_SYNC_URL[activeRegion]; if(!syncUrl) return;
+  var btn=document.getElementById('cyg-orders-sync-all-btn'), stat=document.getElementById('cyg-stat');
+  btn.disabled=true; stat.textContent='⏳ '+t('we_cyg_orders_sync_all_loading'); stat.style.color='#6B6860';
+  firebase.auth().currentUser.getIdToken().then(function(idToken){
+    return fetch(syncUrl+'/internal/cygnologic-orders-sync-manual', {
+      method:'POST', headers:{'Content-Type':'application/json', Authorization:'Bearer '+idToken},
+      body: JSON.stringify({region:activeRegion})
+    });
+  }).then(function(r){ return r.json().then(function(d){ return {ok:r.ok, d:d}; }); })
+    .then(function(res){
+      btn.disabled=false;
+      if(!res.ok){ stat.textContent='⚠️ '+t('err_prefix')+(res.d.error||t('we_unknown_error')); stat.style.color='#C0392B'; return; }
+      stat.textContent='✓ '+t('we_cyg_orders_sync_all_ok'); stat.style.color='#1E8449';
     }).catch(function(e){ btn.disabled=false; stat.textContent='⚠️ '+t('err_prefix')+e.message; stat.style.color='#C0392B'; });
 }
 // Duplikat-Erkennung: derselbe Mitarbeiter kann durch Doppelklick/Doppeltipp

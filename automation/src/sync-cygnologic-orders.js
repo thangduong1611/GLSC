@@ -15,9 +15,23 @@
 // als Fallback bestehen, falls der Masterzugang je wegfällt.
 //
 // Läuft 1x/Tag früh morgens (Cloud Scheduler → /internal/cygnologic-orders-
-// sync, server.js). Zusätzlich manuell pro Filiale nachstoßbar (node
-// src/sync-cygnologic-orders.js <marktNr>) über den "🔄 Aktualisieren"-Knopf
-// im Assistenten.
+// sync, server.js). Zusätzlich manuell nachstoßbar über den Assistenten in
+// index.html: pro Filiale ("🔄 Aktualisieren"-Knopf, node
+// src/sync-cygnologic-orders.js <marktNr>) ODER für die ganze aktive Region
+// auf einmal ("🔄 Alle Filialen der Region aktualisieren", node
+// src/sync-cygnologic-orders.js <ost|west>) — kein Argument = alle 31
+// Filialen beider Regionen (Cloud-Scheduler-Fall).
+//
+// Bug gefunden 22.12.2026 (t.duong): der alte Masterzugang
+// (t.duong@sushi-circle.de) sah in Schritt 0 (Filiale wählen) nur 16 der 31
+// Filialen — praktisch die ganze Region West fehlte komplett ("Keine
+// Filialen gefunden" bei Suche nach z.B. 402302), live bestätigt per
+// Playwright-Diagnose, nicht nur eine Vermutung. Der neue Masterzugang
+// (m.ullrich@sushi-circle.de) sieht alle 31 unserer Filialen PLUS ~40
+// weitere, die nicht zu unserem Gebiet gehören — unschädlich, weil
+// marktNrs oben ohnehin nur aus unserer eigenen 31er-Liste
+// (kartoffel-kuhn-webshop.json) kommt, die fremden Filialen werden nie
+// angefragt.
 //
 // Artikel-Katalog wird nur für die ersten ORDERS_PER_STORE Aufträge
 // gelesen (neueste zuerst, wie vom Hub geliefert) — Mitarbeiter melden
@@ -87,7 +101,14 @@ async function syncOneStore(db, hub, marktNr, markt) {
 }
 
 async function main() {
-  const onlyMarktNr = process.argv[2] || null;
+  // Drittes Argument neben "kein Arg" (alle 31) und "eine Kostenstelle":
+  // ein Regionscode ('ost'/'west') synchronisiert nur die Filialen dieser
+  // Region — für den "🔄 Alle Filialen der Region aktualisieren"-Knopf in
+  // index.html (Auftrag t.duong 22.12.2026), ohne bei jedem Klick alle 31
+  // Filialen beider Regionen laufen zu lassen.
+  const arg = process.argv[2] || null;
+  const onlyRegion = (arg === 'ost' || arg === 'west') ? arg : null;
+  const onlyMarktNr = (arg && !onlyRegion) ? arg : null;
   const db = getDb();
 
   // Nur für die Anzeigenamen (markt) — kein Login mehr damit, siehe oben.
@@ -96,7 +117,8 @@ async function main() {
     () => ({}),
   );
   const masterCred = await cyg.loadMasterCreds();
-  const marktNrs = onlyMarktNr ? [onlyMarktNr] : Object.keys(nameByMarktNr);
+  let marktNrs = onlyMarktNr ? [onlyMarktNr] : Object.keys(nameByMarktNr);
+  if (onlyRegion) marktNrs = marktNrs.filter((nr) => resolveRegion(nr) === onlyRegion);
 
   console.log(`Synchronisiere Cygnologic-Aufträge für ${marktNrs.length} Filiale(n) (Masterzugang) …`);
   const browser = await chromium.launch();

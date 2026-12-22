@@ -305,7 +305,8 @@ app.post('/internal/schwan-submit', requireManager, async (req, res) => {
 // Aufträgen/Artikeln wählen können, ohne dass bei jeder Meldung live
 // eingeloggt werden müsste):
 //  1. sync-cygnologic-orders.js — 1x/Tag per Cloud Scheduler (Shared-Secret)
-//     ODER manuell pro Filiale ("🔄 Aktualisieren"-Knopf, requireManager).
+//     ODER manuell pro Filiale ODER für die ganze aktive Region auf einmal
+//     (beide über denselben "-manual"-Knopf, requireManager).
 //  2. sync-cygnologic-lookup.js — übersetzt offene Meldungen (KEIN
 //     Playwright), manuell (requireManager) ODER täglich 16:00 per Cloud
 //     Scheduler (Shared-Secret).
@@ -324,8 +325,13 @@ app.post('/internal/cygnologic-orders-sync', async (req, res) => {
 });
 app.post('/internal/cygnologic-orders-sync-manual', requireManager, async (req, res) => {
   const marktNr = req.body && req.body.marktNr;
+  const region = (!marktNr && req.body && (req.body.region === 'ost' || req.body.region === 'west')) ? req.body.region : null;
+  if (region && !req.managerRegions.includes(region)) return res.status(403).json({ error: 'not authorized for this region' });
+  const arg = marktNr || region;
+  const label = marktNr ? `Cygnologic Auftrags-Cache (${marktNr})` : region ? `Cygnologic Auftrags-Cache (Region ${region})` : 'Cygnologic Auftrags-Cache (alle Filialen)';
+  const timeout = marktNr ? 3 * 60 * 1000 : region ? 10 * 60 * 1000 : 20 * 60 * 1000;
   try {
-    const result = await runFile('sync-cygnologic-orders.js', `Cygnologic Auftrags-Cache${marktNr ? ' (' + marktNr + ')' : ''}`, marktNr ? [marktNr] : [], marktNr ? 3 * 60 * 1000 : 20 * 60 * 1000);
+    const result = await runFile('sync-cygnologic-orders.js', label, arg ? [arg] : [], timeout);
     res.status(result.ok ? 200 : 500).json(result);
   } catch (err) {
     res.status(500).json({ error: err.message });
