@@ -2918,6 +2918,7 @@ de:{_name:'Deutsch',
  rules_pending:'Nach dem Absenden wartet der Antrag auf Freigabe durch den Gebietsleiter (🟧).',
  ul_quota_left:'Du hast noch <strong>{n} Urlaubstage</strong> für dieses Jahr übrig.',
  ul_quota_none:'Du hast dieses Jahr keine Urlaubstage mehr übrig - ein neuer Antrag ist nicht möglich.',
+ ul_quota_none_info:'Du hast dieses Jahr keine Urlaubstage mehr übrig - ein Antrag für <strong>dieses</strong> Jahr ist nicht mehr möglich. Für das <strong>nächste</strong> Jahr kannst du aber schon jetzt einen Antrag stellen.',
  v_urlaub_exceeds:'Dieser Antrag umfasst {n} Tage, du hast aber nur noch {rem} Urlaubstage übrig.',
  ul_quota_live:'Dieser Antrag: {n} Tage. Danach verbleiben: {left} Urlaubstage.',
  lbl_von:'Von',lbl_bis:'Bis',btn_req:'🌴 Urlaub beantragen',
@@ -3078,6 +3079,7 @@ vi:{_name:'Tiếng Việt',
  rules_pending:'Sau khi gửi, đơn chờ Gebietsleiter duyệt (🟧).',
  ul_quota_left:'Bạn còn <strong>{n} ngày Urlaub</strong> có thể đăng ký trong năm nay.',
  ul_quota_none:'Bạn đã hết ngày Urlaub của năm nay - không thể đăng ký thêm.',
+ ul_quota_none_info:'Bạn đã hết ngày phép của năm nay - không thể đăng ký thêm cho <strong>năm nay</strong>. Nhưng vẫn đăng ký trước được cho <strong>năm sau</strong>.',
  v_urlaub_exceeds:'Yêu cầu này là {n} ngày, nhưng bạn chỉ còn {rem} ngày Urlaub.',
  ul_quota_live:'Yêu cầu này: {n} ngày. Còn lại sau khi đăng ký: {left} ngày.',
  lbl_von:'Từ ngày',lbl_bis:'Đến ngày',btn_req:'🌴 Gửi đăng ký',
@@ -3238,6 +3240,7 @@ en:{_name:'English',
  rules_pending:'After sending, the request waits for approval by the area manager (🟧).',
  ul_quota_left:'You still have <strong>{n} vacation days</strong> left this year.',
  ul_quota_none:'You have no vacation days left this year - a new request is not possible.',
+ ul_quota_none_info:'You have no vacation days left this year - a request for <strong>this</strong> year is no longer possible. But you can already submit one for <strong>next</strong> year.',
  v_urlaub_exceeds:'This request covers {n} days, but you only have {rem} vacation days left.',
  ul_quota_live:'This request: {n} days. Remaining afterward: {left} days.',
  lbl_von:'From',lbl_bis:'To',btn_req:'🌴 Request vacation',
@@ -3398,6 +3401,7 @@ th:{_name:'ไทย',
  rules_pending:'หลังส่ง คำขอจะรอผู้จัดการเขตอนุมัติ (🟧)',
  ul_quota_left:'คุณยังมีวันลาเหลืออีก <strong>{n} วัน</strong> ในปีนี้',
  ul_quota_none:'คุณไม่มีวันลาเหลือในปีนี้แล้ว - ไม่สามารถส่งคำขอใหม่ได้',
+ ul_quota_none_info:'คุณไม่มีวันลาเหลือในปีนี้แล้ว - ไม่สามารถส่งคำขอสำหรับ<strong>ปีนี้</strong>ได้อีก แต่ยังสามารถส่งคำขอล่วงหน้าสำหรับ<strong>ปีหน้า</strong>ได้',
  v_urlaub_exceeds:'คำขอนี้รวม {n} วัน แต่คุณเหลือวันลาเพียง {rem} วัน',
  ul_quota_live:'คำขอนี้: {n} วัน เหลือหลังจากนี้: {left} วัน',
  lbl_von:'ตั้งแต่',lbl_bis:'ถึง',btn_req:'🌴 ส่งคำขอ',
@@ -3558,6 +3562,7 @@ zh:{_name:'中文',
  rules_pending:'发送后，申请将等待区域经理批准 (🟧)。',
  ul_quota_left:'你今年还剩 <strong>{n} 天</strong>年假。',
  ul_quota_none:'你今年的年假已经用完 - 无法再提交新申请。',
+ ul_quota_none_info:'你今年的年假已经用完——无法再为<strong>今年</strong>提交申请。但仍可以提前为<strong>明年</strong>申请。',
  v_urlaub_exceeds:'此申请共{n}天，但你只剩{rem}天年假。',
  ul_quota_live:'此申请：{n}天。之后剩余：{left}天年假。',
  lbl_von:'开始日期',lbl_bis:'结束日期',btn_req:'🌴 申请休假',
@@ -3810,7 +3815,15 @@ function maValidateUrlaub(fromStr,toStr,existing,todayStr,selfId,skipDocId,rules
   if(rules.maxDaysPerRequest&&span>rules.maxDaysPerRequest)return{ok:false,reason:t('v_maxdays',{n:rules.maxDaysPerRequest,m:span})};
   // remaining = Resturlaub aus emp_welo.urlaubOffen, siehe maUrlaubRemaining()
   // weiter unten. null = keine Welo-Daten -> keine Sperre (fail open).
-  if(remaining!=null){
+  // urlaubOffen gilt nur fürs laufende Kalenderjahr (Welo kennt noch kein
+  // Kontingent fürs nächste Jahr) - ein Antrag, der erst im nächsten Jahr
+  // beginnt, darf deshalb nicht an diesem Jahr-Kontingent scheitern (Auftrag
+  // t.duong 22.12.2026: "nhân viên muốn đăng ký trước Urlaub cho năm tiếp
+  // theo nhưng ... bị khóa do năm nay không còn ngày"). Gleiche Logik wie
+  // remaining==null: fail open, die übrigen Regeln (Vorlauf, Sperrzeit,
+  // Überschneidung...) greifen weiterhin ganz normal.
+  var isNextYearRequest = remaining!=null && f.getFullYear() > maParseDate(todayStr).getFullYear();
+  if(remaining!=null && !isNextYearRequest){
     if(remaining<=0)return{ok:false,reason:t('ul_quota_none')};
     if(span>remaining)return{ok:false,reason:t('v_urlaub_exceeds',{n:span,rem:remaining})};
   }
@@ -5771,15 +5784,18 @@ function maRenderUlRulesBox(){
   var sess=maSession();
   var remaining=sess?maUrlaubRemaining(sess,maEditReq):null;
   var submitBtn=document.getElementById('ul-submit');
+  // Der Button wird hier bewusst NICHT mehr pauschal gesperrt (Auftrag
+  // t.duong 22.12.2026: "muốn đăng ký trước Urlaub cho năm tiếp theo nhưng
+  // ... bị khóa") — ob ein Antrag tatsächlich am Kontingent scheitert,
+  // entscheidet erst maValidateUrlaub() anhand der gewählten Daten (siehe
+  // dort: ein Antrag fürs nächste Jahr scheitert nicht am Kontingent des
+  // laufenden Jahres). Hier nur noch der informative Hinweis.
   if(remaining!=null){
-    if(remaining<=0){
-      lines.push('<strong style="color:var(--red)">'+t('ul_quota_none')+'</strong>');
-      if(submitBtn) submitBtn.disabled=true;
-    } else {
-      lines.push(t('ul_quota_left',{n:remaining}));
-      if(submitBtn) submitBtn.disabled=false;
-    }
-  } else if(submitBtn){ submitBtn.disabled=false; }
+    lines.push(remaining<=0
+      ? '<strong style="color:var(--red)">'+t('ul_quota_none_info')+'</strong>'
+      : t('ul_quota_left',{n:remaining}));
+  }
+  if(submitBtn) submitBtn.disabled=false;
   lines.push(t('rules_advance',{min:r.minAdvanceDays}));
   if(r.maxDaysPerRequest) lines.push(t('rules_maxdays',{n:r.maxDaysPerRequest}));
   lines.push(t(r.zweitfilialeCountsForConflict ? 'rules_overlap_zweit' : 'rules_overlap'));
