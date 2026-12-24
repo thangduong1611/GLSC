@@ -7284,7 +7284,14 @@ function fbBootStatus(){
     fbPendingCardShow('⚠️ '+t('fb_lib_not_loaded'), '#C0392B');
     return;
   }
-  fbInit(function(){ authGateHide(); checkFirstStart(); fbStartPending(); nwStartListener(); nwReadsStartListener(); lazyEnsureTab('krank'); empsSyncListener(); filialenSyncListener(); });
+  // anStartListener() hier mit aufnehmen (Bug gefunden 24.12.2026): bisher
+  // lief die "✍️ Unterschriebene Anträge (Live)"-Karte NUR an, wenn man
+  // innerhalb der Sitzung aktiv die Region wechselt (regionRebindListeners()
+  // unten) — lädt man die Seite direkt in die zuletzt gespeicherte Region
+  // (localStorage, der Normalfall), blieb die Karte für die GANZE Sitzung
+  // auf display:none stehen, ohne jede Fehlermeldung (sah aus wie
+  // "Daten komplett verschwunden").
+  fbInit(function(){ authGateHide(); checkFirstStart(); fbStartPending(); anStartListener(); nwStartListener(); nwReadsStartListener(); lazyEnsureTab('krank'); empsSyncListener(); filialenSyncListener(); });
 }
 function fbSlug(f){ return (''+f).replace(/\s+/g,'_').toLowerCase(); }
 function fbInit(onReady){
