@@ -7407,6 +7407,16 @@ function ixPushRegister(silent){
           fcmTokens: firebase.firestore.FieldValue.arrayUnion(token)
         }, { merge:true }).catch(function(e){ console.warn('token save', e); });
       }
+      // Vordergrund-Nachrichten (Tab/Fenster gerade aktiv): FCM zeigt dafür
+      // KEINE System-Notification an (nur firebase-messaging-sw.js im
+      // Hintergrund tut das) — ohne diesen Handler kommt eine Push-Nachricht
+      // bei geöffnetem Tab also lautlos an, ohne dass irgendwas zu sehen ist.
+      // Gleiches Muster wie maMsg.onMessage in mitarbeiter.html.
+      ixMsg.onMessage(function(payload){
+        var title=(payload && payload.notification && payload.notification.title) || 'GLSC';
+        var body=(payload && payload.notification && payload.notification.body) || '';
+        toast('🔔 '+title+(body?' — '+body:''));
+      });
       ixPushUiRefresh();
       var st=document.getElementById('ix-push-stat'); if(st) st.textContent=t('ix_push_on');
       if(!silent) toast(t('ix_push_on'));
