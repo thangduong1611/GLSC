@@ -1298,6 +1298,11 @@ window.onerror=function(msg,src,line){
     <div class="btn-row">
       <button class="btn" onclick="fbManagerLogout()" style="flex:1;justify-content:center" data-i18n="set_ma_abmelden">Abmelden</button>
     </div>
+    <div id="ix-push-box" style="display:none;margin-top:10px;padding:10px 12px;background:var(--bg);border-radius:var(--rs);border:1px solid var(--brd)">
+      <div style="font-size:12px;color:var(--mut);margin-bottom:8px" data-i18n="ix_push_info">Benachrichtigungen aktivieren, z.B. für fehlende Theke-Fotos (8 Uhr morgens) — auch wenn die App geschlossen ist.</div>
+      <button class="btn btn-grn" onclick="ixEnablePush()" style="width:100%;justify-content:center" data-i18n="ix_push_enable">🔔 Benachrichtigungen aktivieren</button>
+    </div>
+    <div id="ix-push-stat" style="font-size:12px;color:var(--mut);margin-top:6px"></div>
     <div style="margin-top:10px"><a href="datenschutz-app.html" target="_blank" rel="noopener" style="font-size:12px;color:var(--mut)" data-i18n="set_ma_datenschutz">🔒 Datenschutzerklärung (App)</a></div>
     <label data-i18n="set_ma_wa_label">Deine WhatsApp-Nummer (für Rückmeldungen der Mitarbeiter)</label>
     <input type="text" id="st-manager-wa" placeholder="z.B. +49 173 1234567" oninput="localStorage.setItem('sc_manager_wa',this.value)">
@@ -1750,6 +1755,7 @@ window.onerror=function(msg,src,line){
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
 <script>
 // ─── CONSTANTS ───────────────────────────────────────────────
 var TO = 'teamsushi@zahlenwerk.de', CC = 'hr@sushi-circle.de';
@@ -1819,7 +1825,11 @@ ixAddI18n({
   ix_refresh_btn:'🔄 Aktualisieren',
   err_prefix:'Fehler: ',
   ix_all_filialen:'Alle Filialen', ix_all_status:'Alle Status',
-  ix_emp_placeholder:'— Mitarbeiter wählen —', ix_select_placeholder:'— Auswählen —'
+  ix_emp_placeholder:'— Mitarbeiter wählen —', ix_select_placeholder:'— Auswählen —',
+  ix_push_info:'Benachrichtigungen aktivieren, z.B. für fehlende Theke-Fotos (8 Uhr morgens) — auch wenn die App geschlossen ist.',
+  ix_push_enable:'🔔 Benachrichtigungen aktivieren',
+  ix_push_on:'✓ Benachrichtigungen aktiviert', ix_push_denied:'Benachrichtigungen wurden im Browser abgelehnt.',
+  ix_push_unsupported:'Push-Benachrichtigungen werden auf diesem Gerät/Browser nicht unterstützt.'
 }, {
   header_sub:'Sushi Circle Gastronomie GmbH · <span style="opacity:.6">v6.9</span>',
   ix_update_avail:'🔄 Có phiên bản mới.',
@@ -1840,7 +1850,11 @@ ixAddI18n({
   ix_refresh_btn:'🔄 Tải lại',
   err_prefix:'Lỗi: ',
   ix_all_filialen:'Tất cả các Filiale', ix_all_status:'Tất cả trạng thái',
-  ix_emp_placeholder:'— Chọn nhân viên —', ix_select_placeholder:'— Chọn —'
+  ix_emp_placeholder:'— Chọn nhân viên —', ix_select_placeholder:'— Chọn —',
+  ix_push_info:'Bật thông báo đẩy, ví dụ khi thiếu ảnh Theke (8h sáng) - kể cả khi đã đóng app.',
+  ix_push_enable:'🔔 Bật thông báo',
+  ix_push_on:'✓ Đã bật thông báo', ix_push_denied:'Trình duyệt đã từ chối quyền thông báo.',
+  ix_push_unsupported:'Thiết bị/trình duyệt này không hỗ trợ thông báo đẩy.'
 });
 // Krankmeldung (panel-krank)
 ixAddI18n({
@@ -7291,7 +7305,7 @@ function fbBootStatus(){
   // (localStorage, der Normalfall), blieb die Karte für die GANZE Sitzung
   // auf display:none stehen, ohne jede Fehlermeldung (sah aus wie
   // "Daten komplett verschwunden").
-  fbInit(function(){ authGateHide(); checkFirstStart(); fbStartPending(); anStartListener(); nwStartListener(); nwReadsStartListener(); lazyEnsureTab('krank'); empsSyncListener(); filialenSyncListener(); });
+  fbInit(function(){ authGateHide(); checkFirstStart(); fbStartPending(); anStartListener(); nwStartListener(); nwReadsStartListener(); lazyEnsureTab('krank'); empsSyncListener(); filialenSyncListener(); ixStartFbPush(); });
 }
 function fbSlug(f){ return (''+f).replace(/\s+/g,'_').toLowerCase(); }
 function fbInit(onReady){
@@ -7340,6 +7354,64 @@ function fbInit(onReady){
     });
     return true;
   }catch(e){ console.warn('FB init', e); authGateShow(); fbPendingCardShow('⚠️ '+t('fb_init_error',{msg:e.message}), '#C0392B'); return false; }
+}
+
+/* ════════════════════════════════════════════════
+   PUSH-BENACHRICHTIGUNGEN für den Gebietsleiter/Manager
+   (Firebase Cloud Messaging) — gleiches Prinzip wie maPushRegister in
+   mitarbeiter.html, nur gespeichert unter managers/{email}.fcmTokens statt
+   emps/{pid}.fcmTokens. Voraussetzungen (bereits vorhanden, siehe dort):
+   window.FB_VAPID_KEY in fb-config.js, firebase-messaging-sw.js im selben
+   Ordner, Cloud-Scheduler-Job, der bei fehlenden Theke-Fotos sendet
+   (check-missing-theke.js).
+   ════════════════════════════════════════════════ */
+var ixMsg=null, ixPushReg=null;
+function ixPushSupported(){
+  try{ return !!(window.FB_VAPID_KEY && 'serviceWorker' in navigator && 'Notification' in window
+    && typeof firebase!=='undefined' && firebase.messaging && firebase.messaging.isSupported && firebase.messaging.isSupported()); }
+  catch(e){ return false; }
+}
+function ixPushUiRefresh(){
+  var box=document.getElementById('ix-push-box'); if(!box) return;
+  if(!ixPushSupported()){ box.style.display='none'; return; }
+  box.style.display = (Notification.permission==='granted') ? 'none' : 'block';
+}
+// Beim Login: falls Erlaubnis schon erteilt → Token still auffrischen; sonst Box anzeigen
+function ixStartFbPush(){
+  ixPushUiRefresh();
+  if(ixPushSupported() && Notification.permission==='granted') ixPushRegister(true);
+}
+function ixEnablePush(){
+  if(!ixPushSupported()){ toast(t('ix_push_unsupported'), true); return; }
+  if(Notification.permission==='granted'){ ixPushRegister(false); return; }
+  Notification.requestPermission().then(function(perm){
+    if(perm==='granted') ixPushRegister(false);
+    else { toast(t(perm==='denied' ? 'ix_push_denied' : 'ix_push_unsupported'), true); ixPushUiRefresh(); }
+  }).catch(function(e){ console.warn('push permission error', e); toast(t('ix_push_denied'), true); });
+}
+function ixPushRegister(silent){
+  var email = firebase.auth().currentUser && firebase.auth().currentUser.email;
+  if(!email){ return; }
+  try{
+    if(!firebase.apps.length && fbEnabled()) firebase.initializeApp(FB_CONFIG);
+    if(!ixMsg) ixMsg=firebase.messaging();
+    var swReady = ixPushReg
+      ? Promise.resolve(ixPushReg)
+      : navigator.serviceWorker.register('firebase-messaging-sw.js').then(function(reg){ ixPushReg=reg; return reg; });
+    swReady.then(function(reg){
+      return ixMsg.getToken({ vapidKey: window.FB_VAPID_KEY, serviceWorkerRegistration: reg });
+    }).then(function(token){
+      if(!token) return;
+      if(fbReady && fbDb){
+        fbDb.collection('managers').doc(email).set({
+          fcmTokens: firebase.firestore.FieldValue.arrayUnion(token)
+        }, { merge:true }).catch(function(e){ console.warn('token save', e); });
+      }
+      ixPushUiRefresh();
+      var st=document.getElementById('ix-push-stat'); if(st) st.textContent=t('ix_push_on');
+      if(!silent) toast(t('ix_push_on'));
+    }).catch(function(e){ console.warn('push register', e); if(!silent) toast(t('err_prefix')+e.message, true); });
+  }catch(e){ console.warn('push register outer', e); }
 }
 
 // ════════ REGION-AUSWAHL (Ost/West) ════════

@@ -21,6 +21,7 @@ const { cleanupThekeFotos } = require('./cleanup-theke-fotos');
 const { cleanupDepartedEmployees } = require('./cleanup-departed-employees');
 const { employeeLogin } = require('./employee-auth');
 const { notifyVize } = require('./notify-vize');
+const { checkMissingTheke } = require('./check-missing-theke');
 
 // getDb() ruft intern admin.initializeApp() auf — muss VOR dem ersten
 // admin.auth()-Aufruf passiert sein (sonst "default Firebase app does not
@@ -494,6 +495,24 @@ app.post('/internal/notify-vize', requireAnyAuth, async (req, res) => {
     res.status(200).json(result);
   } catch (err) {
     res.status(400).json({ error: err.message });
+  }
+});
+
+// ── Theke-Check: Push an Vize + Gebietsleiter, wenn morgens noch Fotos fehlen ──
+// Region-unabhängig (prüft intern alle Regionen auf einmal), gleicher
+// Shared-Secret-Mechanismus wie die anderen Scheduler-Routen — läuft täglich
+// um 8 Uhr Berlin per Cloud Scheduler (theke-missing-check-daily), siehe
+// check-missing-theke.js.
+app.post('/internal/check-missing-theke', async (req, res) => {
+  if (!SYNC_SHARED_SECRET || req.get('X-Sync-Secret') !== SYNC_SHARED_SECRET) {
+    return res.status(401).json({ error: 'unauthorized' });
+  }
+  try {
+    const result = await checkMissingTheke();
+    res.status(200).json({ status: 'ok', ...result });
+  } catch (err) {
+    console.error('[check-missing-theke] Fehlgeschlagen:', err.message);
+    res.status(500).json({ error: err.message });
   }
 });
 

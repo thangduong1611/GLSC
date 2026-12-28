@@ -67,10 +67,16 @@ service cloud.firestore {
     // ══════════════════════════════════════════════════════════
     // REGION-MAPPING (new)
     // ══════════════════════════════════════════════════════════
-    // Grants are set manually via Firebase Console — no in-app UI writes here.
+    // Grants (regions) are set manually via Firebase Console — no in-app UI
+    // writes for those. Ausnahme: ein Manager darf sein eigenes fcmTokens-Feld
+    // pflegen (Push-Registrierung, siehe index.html ixPushRegister/maPushRegister-
+    // Pendant) — ausdrücklich auf genau dieses eine Feld beschränkt, damit niemand
+    // sich darüber selbst zusätzliche "regions" zuweisen kann.
     match /managers/{email} {
       allow get: if isAuthed() && request.auth.token.email == email;
-      allow write: if false;
+      allow update: if isAuthed() && request.auth.token.email == email
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fcmTokens']);
+      allow create, delete: if false;
     }
 
     // Anzeigename je Region (z.B. 'ost' -> 'Đông') — Daten statt Code, damit
@@ -114,8 +120,13 @@ service cloud.firestore {
     match /emps/{pid} {
       allow get, list: if isAuthed();
       allow create: if isManagerForRegion(request.resource.data.region);
-      allow update: if isManagerForRegion(docRegion(resource.data))
-        && isManagerForRegion(request.resource.data.region);
+      // Zweiter Zweig: der Mitarbeiter selbst darf NUR sein eigenes
+      // fcmTokens-Feld schreiben (Push-Registrierung, mitarbeiter.html
+      // maPushRegister) — ohne das war dieser Schreibvorgang bisher komplett
+      // blockiert und fcmTokens blieb für jeden Mitarbeiter (auch Vize) immer
+      // leer, egal ob Notification.permission=='granted' war (siehe notify-vize.js).
+      allow update: if (isManagerForRegion(docRegion(resource.data)) && isManagerForRegion(request.resource.data.region))
+        || (isOwnEmp(pid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fcmTokens']));
       allow delete: if isManagerForRegion(docRegion(resource.data));
     }
 
