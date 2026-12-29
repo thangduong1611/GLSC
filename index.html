@@ -9925,19 +9925,27 @@ function tkComputeFlags(){
   });
   // 3) Ganzer Tag ohne jede Meldung in den letzten 7 Tagen, für JEDE Filiale
   // der Region (nicht nur die gerade im Kalender gewählte) - bewusst nur
-  // Filialen, die diese Funktion überhaupt schon mal genutzt haben (sonst
-  // würde jede noch nicht gestartete Filiale sofort als "fehlt" auftauchen),
-  // und bewusst nur 7 Tage zurück statt den ganzen angezeigten Monat - sonst
-  // flutet ein frischer Rollout (noch keine Daten für die meisten Tage) die
-  // Liste mit Hinweisen, die niemand mehr nachprüfen will.
-  var tkActiveMarkets={}, tkByMarktDate={};
-  tkChecks.forEach(function(c){ tkActiveMarkets[c.d.marktNr]=true; tkByMarktDate[c.d.marktNr+'|'+c.d.date]=true; });
+  // Filialen, die diese Funktion überhaupt schon mal genutzt haben, UND nur ab
+  // deren eigenem ersten Check-Datum (nicht einfach "ever used" wie vorher -
+  // das flutete bei jeder Filiale, die diese Woche erst angefangen hat, sofort
+  // mit bis zu 7 falschen "fehlt"-Hinweisen für Tage VOR ihrem Start, live
+  // beobachtet 29.12.2026 bei t.duong: 144 Hinweise auf einmal, bei nur 28
+  // aktiven Filialen). Bewusst nur 7 Tage zurück statt den ganzen angezeigten
+  // Monat - sonst flutet ein frischer Rollout die Liste mit Hinweisen, die
+  // niemand mehr nachprüfen will.
+  var tkFirstDate={}, tkByMarktDate={};
+  tkChecks.forEach(function(c){
+    var nr=c.d.marktNr, d=c.d.date;
+    tkByMarktDate[nr+'|'+d]=true;
+    if(!tkFirstDate[nr] || d<tkFirstDate[nr]) tkFirstDate[nr]=d;
+  });
   var tkMeta=filMetaLoad();
   var tkToday0=new Date();
-  Object.keys(tkActiveMarkets).forEach(function(nr){
+  Object.keys(tkFirstDate).forEach(function(nr){
     for(var back=1; back<=7; back++){
       var dd=new Date(tkToday0.getFullYear(), tkToday0.getMonth(), tkToday0.getDate()-back);
       var dateStr=tkDateStr(dd.getFullYear(), dd.getMonth(), dd.getDate());
+      if(dateStr<tkFirstDate[nr]) continue;
       if(!tkByMarktDate[nr+'|'+dateStr]){
         flags.push({key:'miss:'+nr+':'+dateStr, at:dd.getTime(),
           text:t('tk_flag_missing_day',{filiale:((tkMeta[nr]||{}).name||nr),date:dateStr})});
