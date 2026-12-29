@@ -1310,12 +1310,18 @@ window.onerror=function(msg,src,line){
       <button class="btn btn-grn" onclick="fbPublish()" style="flex:1;justify-content:center" data-i18n="emp_csv_publish">☁️ Veröffentlichen (Mitarbeiter + Dienstpläne)</button>
     </div>
     <div id="ma-export-stat" style="font-size:12px;color:var(--mut);margin-top:8px"></div>
+    <!-- Alt: Datei-Export (ohne Cloud) — ausgeblendet (Auftrag t.duong 29.12.2026):
+         seit dem Umstieg auf den Cloud-Modus oben (☁️ Veröffentlichen) nicht
+         mehr nötig, siehe Info-Text der Karte ("keine Datei mehr an
+         Mitarbeiter senden"). exportMaBundle()/buildMaBundle() bleiben im
+         Code — buildMaBundle() wird von fbPublish() weiter gebraucht.
     <details style="margin-top:10px"><summary style="font-size:12px;color:var(--mut);cursor:pointer" data-i18n="set_ma_alt_export">Alt: Datei-Export (ohne Cloud)</summary>
       <div class="btn-row">
         <button class="btn" onclick="exportMaBundle('file')" style="flex:1;justify-content:center" data-i18n="set_ma_export_datei">💾 Datei exportieren</button>
         <button class="btn" onclick="exportMaBundle('copy')" style="flex:1;justify-content:center" data-i18n="set_ma_export_code">📋 Code kopieren</button>
       </div>
     </details>
+    -->
   </div>
   <div class="card">
     <div class="card-title"><span data-i18n="set_fil_title">🏪 Filialen — PLZ &amp; Ort</span> <span class="badge badge-blu" id="fil-meta-count">0</span></div>
@@ -1376,6 +1382,15 @@ window.onerror=function(msg,src,line){
     </div>
     <button class="btn btn-red" onclick="addSavedEmail()" style="margin-top:8px;width:100%;justify-content:center" data-i18n="set_se_add">+ Adresse speichern</button>
   </div>
+  <!-- Unterschrift hochladen — ausgeblendet (Auftrag t.duong 29.12.2026):
+       in der Praxis wird in Urlaub/Stundennachweis/Änderungsvereinbarung so
+       gut wie immer live unterschrieben (sigStart/sigDraw/sigEnd-Canvas),
+       der einmalige PNG-Upload wird nicht mehr gebraucht. loadSig()/sigImg
+       bleiben im Code — sigImg ist weiter der Fallback, wenn eine Live-
+       Signatur-Canvas leer ist (siehe sigSrc = upSigHasContent() ? ... :
+       sigImg), und restoreSig() lädt ein früher gespeichertes sc_sig weiter
+       automatisch beim Start (jetzt mit null-Check, da sig-drop/sig-prev
+       hier fehlen).
   <div class="card">
     <div class="card-title" data-i18n="set_sig_upload_title">✍️ Unterschrift hochladen</div>
     <p style="font-size:13px;color:var(--mut);margin-bottom:12px" data-i18n="set_sig_upload_info">PNG mit transparentem Hintergrund. Für Urlaubsanträge und Änderungsvereinbarungen.</p>
@@ -1387,6 +1402,7 @@ window.onerror=function(msg,src,line){
       <img id="sig-prev" style="max-height:55px;display:block;">
     </div>
   </div>
+  -->
   <div class="card">
     <div class="card-title" data-i18n="set_sig_preview_title">📋 Signatur-Vorschau</div>
     <div style="font-size:12px;line-height:1.8;color:var(--mut);background:var(--bg);border:1px solid var(--brd);border-radius:var(--rs);padding:10px 13px;white-space:pre-wrap;" id="sig-display"></div>
@@ -3269,11 +3285,17 @@ function loadSig() {
 function restoreSig() {
   const s = localStorage.getItem('sc_sig');
   if(!s)return;
+  // sigImg bleibt die Grundlage für den Signatur-Fallback in Urlaub/Stunden-
+  // nachweis/Änderungsvereinbarung (siehe sigSrc = upSigHasContent() ? ... :
+  // sigImg) — das gilt weiter, auch wenn die Upload-Karte in den Einstellungen
+  // (set_sig_upload_title) jetzt auskommentiert ist und diese Elemente fehlen.
   sigImg = new Image(); sigImg.src=s;
   const d=document.getElementById('sig-drop');
-  d.classList.add('ok'); d.innerHTML='✅ '+t('set_sig_saved');
-  document.getElementById('sig-prev').src=s;
-  document.getElementById('sig-prev-wrap').style.display='block';
+  if(d){ d.classList.add('ok'); d.innerHTML='✅ '+t('set_sig_saved'); }
+  const prev=document.getElementById('sig-prev');
+  if(prev) prev.src=s;
+  const prevWrap=document.getElementById('sig-prev-wrap');
+  if(prevWrap) prevWrap.style.display='block';
 }
 
 
