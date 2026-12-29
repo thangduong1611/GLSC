@@ -29,9 +29,17 @@ async function notifyThekeOk({ region, filiale }) {
   const owners = await collectTokenOwnersForRegion(db, region);
   if (!owners.length) return { sent: 0, failed: 0, reason: 'niemand mit registriertem Push-Token in dieser Region' };
   const filialeName = filiale.replace(/^\d{6}:\s*/, '');
-  return sendGroupedByLang(db, owners, (lang) => ({
+  // data-Payload wie bei check-missing-theke.js (Auftrag t.duong 29.12.2026) -
+  // Klick öffnet/fokussiert die passende Seite direkt im Theke-Kalender.
+  return sendGroupedByLang(db, owners, (lang, role) => ({
     title: tr(lang, 'theke_ok_title'),
     body: tr(lang, 'theke_ok_body', { filiale: filialeName }),
+    data: {
+      view: 'theke-check',
+      targetPage: role === 'manager' ? 'index.html' : 'mitarbeiter.html',
+      region,
+      filiale,
+    },
   }));
 }
 

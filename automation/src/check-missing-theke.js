@@ -84,9 +84,24 @@ async function checkMissingTheke() {
     const list = names.length > 4 ? `${names.slice(0, 4).join(', ')} +${names.length - 4}` : names.join(', ');
     // Jede Sprachgruppe bekommt ihre eigene Übersetzung (notify-i18n.js) -
     // Vize kann jede der 5 App-Sprachen haben, Gebietsleiter de/vi.
-    const { sent: s, failed: f } = await sendGroupedByLang(db, owners, (lang) => ({
+    // data-Payload (seit 29.12.2026, Auftrag t.duong: "khi bấm vào thông báo
+    // cần chuyển đến đúng trang Theke Check và có dòng thông báo đó hiển thị
+    // 1 lần nữa") - die native Benachrichtigung verschwindet beim Antippen,
+    // bevor man die ganze Liste gelesen hat; der Klick öffnet/fokussiert statt-
+    // dessen die richtige Seite (targetPage, je Rolle) und übergibt die exakt
+    // gesendete Liste, damit sie dort als bleibender Hinweis stehen bleibt,
+    // bis jemand die jeweilige Filiale anklickt (siehe sw.js + index.html/
+    // mitarbeiter.html theke-notify-click Handler).
+    const { sent: s, failed: f } = await sendGroupedByLang(db, owners, (lang, role) => ({
       title: tr(lang, 'theke_missing_title'),
       body: tr(lang, 'theke_missing_body', { list }),
+      data: {
+        view: 'theke-missing',
+        targetPage: role === 'manager' ? 'index.html' : 'mitarbeiter.html',
+        region,
+        date: today,
+        missing: JSON.stringify(missing),
+      },
     }));
     sent += s;
     failed += f;

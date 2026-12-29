@@ -12,12 +12,12 @@ async function collectTokenOwnersForRegion(db, region) {
   vizeSnap.forEach((doc) => {
     const d = doc.data() || {};
     if (d.active === false) return;
-    if ((d.fcmTokens || []).length) owners.push({ ref: doc.ref, tokens: d.fcmTokens, lang: d.lang || 'vi' });
+    if ((d.fcmTokens || []).length) owners.push({ ref: doc.ref, tokens: d.fcmTokens, lang: d.lang || 'vi', role: 'vize' });
   });
   const mgrSnap = await db.collection('managers').where('regions', 'array-contains', region).get();
   mgrSnap.forEach((doc) => {
     const d = doc.data() || {};
-    if ((d.fcmTokens || []).length) owners.push({ ref: doc.ref, tokens: d.fcmTokens, lang: d.lang || 'de' });
+    if ((d.fcmTokens || []).length) owners.push({ ref: doc.ref, tokens: d.fcmTokens, lang: d.lang || 'de', role: 'manager' });
   });
   return owners;
 }
@@ -32,20 +32,27 @@ async function pruneInvalidTokens(db, owners, invalidTokens) {
   await batch.commit().catch(() => {});
 }
 
-// Sendet an alle owners, gruppiert nach ihrer gespeicherten Sprache - jede
-// Sprachgruppe bekommt ihren eigenen Titel/Text aus buildMsg(lang).
+// Sendet an alle owners, gruppiert nach gespeicherter Sprache UND Rolle (Vize
+// vs. Gebietsleiter) - jede Gruppe bekommt ihren eigenen Titel/Text/Data-
+// Payload aus buildMsg(lang, role). Rolle mit rein (seit 29.12.2026, Auftrag
+// t.duong): beim Klick auf die Push-Benachrichtigung muss die richtige Seite
+// aufgehen (index.html für Gebietsleiter, mitarbeiter.html für Vize) - das
+// kann nur hier entschieden werden, nicht mehr clientseitig, weil derselbe
+// Service Worker/Scope für beide Apps zuständig ist (siehe sw.js).
 async function sendGroupedByLang(db, owners, buildMsg) {
-  const byLang = {};
-  owners.forEach((o) => { (byLang[o.lang] = byLang[o.lang] || []).push(o); });
+  const byGroup = {};
+  owners.forEach((o) => { const k = o.lang + '|' + o.role; (byGroup[k] = byGroup[k] || { lang: o.lang, role: o.role, owners: [] }).owners.push(o); });
   let sent = 0;
   let failed = 0;
   const invalid = new Set();
-  for (const lang of Object.keys(byLang)) {
-    const group = byLang[lang];
+  for (const key of Object.keys(byGroup)) {
+    const { lang, role, owners: group } = byGroup[key];
     const tokens = [...new Set(group.flatMap((o) => o.tokens))];
     if (!tokens.length) continue;
-    const { title, body } = buildMsg(lang);
-    const resp = await admin.messaging().sendEachForMulticast({ tokens, notification: { title, body } });
+    const { title, body, data } = buildMsg(lang, role);
+    const msg = { tokens, notification: { title, body } };
+    if (data) msg.data = data;
+    const resp = await admin.messaging().sendEachForMulticast(msg);
     sent += resp.successCount;
     failed += resp.failureCount;
     resp.responses.forEach((r, i) => {

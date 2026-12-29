@@ -28,11 +28,41 @@ firebase.messaging().onBackgroundMessage(function(payload) {
   const options = {
     body: (payload.notification && payload.notification.body) || '',
     icon: 'icons/icon-192.png',
+    data: payload.data || {},
   };
   self.registration.showNotification(title, options);
 });
 
-const CACHE = 'hr-sushi-v8';
+// Klick auf die Benachrichtigung (Auftrag t.duong 29.12.2026: "khi bấm vào
+// thông báo cần chuyển đến đúng trang Theke Check và có dòng thông báo đó
+// hiển thị 1 lần nữa") - die native Benachrichtigung verschwindet sonst
+// einfach beim Antippen, ohne dass man die ganze Liste gelesen hat. data.
+// targetPage kommt vom Server (check-missing-theke.js/notify-vize.js, je
+// nach Empfänger-Rolle index.html oder mitarbeiter.html), weil dieser Service
+// Worker selbst nicht weiss, ob der Klick von einem Gebietsleiter oder einem
+// Vize kommt. Ein schon offenes Fenster wird fokussiert + per postMessage
+// informiert; ist keins offen, wird die Zielseite mit denselben Daten im
+// Hash neu geöffnet (dieselbe Übergabe-Technik wie bei viewAsToken).
+self.addEventListener('notificationclick', function(event) {
+  event.notification.close();
+  var data = event.notification.data || {};
+  var targetPage = data.targetPage || 'index.html';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function(allClients) {
+      for (var i = 0; i < allClients.length; i++) {
+        var c = allClients[i];
+        if (c.url.indexOf(targetPage) !== -1) {
+          c.postMessage({ type: 'theke-notify-click', data: data });
+          if ('focus' in c) return c.focus();
+        }
+      }
+      var url = targetPage + '#theke_notify=' + encodeURIComponent(JSON.stringify(data));
+      return self.clients.openWindow(url);
+    })
+  );
+});
+
+const CACHE = 'hr-sushi-v9';
 const PRECACHE = ['icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {

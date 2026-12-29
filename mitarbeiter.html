@@ -719,6 +719,14 @@ window.onerror=function(msg,src,line){
 
   <!-- ── THEKE-KALENDER (nur Stellvertretung Gebietsleitung, nur lesend) ── -->
   <div class="panel" id="p-tkc">
+    <!-- Bleibt stehen, bis jede Filiale angeklickt wurde - Klick auf die
+         native Push-Benachrichtigung selbst verschwindet sofort beim Antippen
+         (Auftrag t.duong 29.12.2026, gleiches Muster wie index.html
+         tkShowMissingBanner()). -->
+    <div id="tkc-missing-banner" class="card" style="display:none;border-color:var(--red)">
+      <div class="card-title" data-i18n="tk_missing_banner_title">🔴 Chưa có ảnh Theke hôm nay</div>
+      <div id="tkc-missing-banner-list"></div>
+    </div>
     <div class="card">
       <div class="card-title" data-i18n="tkc_title">📅 Theke-Kalender (alle Filialen)</div>
       <p style="font-size:13px;color:var(--mut);margin:0 0 12px;line-height:1.5" data-i18n="tkc_info"></p>
@@ -2457,6 +2465,61 @@ function tkcSelectDay(dateStr){
   box.innerHTML=html;
 }
 
+// Bleibender Hinweis aus einer Push-Benachrichtigung (Auftrag t.duong
+// 29.12.2026) - gleiches Muster wie index.html tkShowMissingBanner(), hier
+// für die Vize-Ansicht (tkc statt tk).
+var tkcMissingList=[];
+function tkcShowMissingBanner(list){
+  tkcMissingList=(list||[]).slice();
+  tkcRenderMissingBanner();
+}
+function tkcRenderMissingBanner(){
+  var box=document.getElementById('tkc-missing-banner'); if(!box) return;
+  var listEl=document.getElementById('tkc-missing-banner-list');
+  if(!tkcMissingList.length){ box.style.display='none'; return; }
+  box.style.display='block';
+  listEl.innerHTML='<div style="font-size:12px;color:var(--mut);margin-bottom:8px">'+t('tk_missing_banner_hint')+'</div>'
+    + tkcMissingList.map(function(m){
+      return '<div onclick="tkcMissingBannerClick(\''+m.marktNr+'\')" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:8px;background:var(--red-l);margin-bottom:6px;cursor:pointer">'
+        +'<span style="font-size:13px;font-weight:600">'+(m.filiale||m.marktNr).replace(/</g,'&lt;')+'</span>'
+        +'<span style="font-size:11.5px;color:var(--red);font-weight:700;white-space:nowrap">'+t('tk_missing_banner_dismiss')+'</span></div>';
+    }).join('');
+}
+function tkcMissingBannerClick(marktNr){
+  tkcMissingList=tkcMissingList.filter(function(m){ return m.marktNr!==marktNr; });
+  tkcRenderMissingBanner();
+  var sel=document.getElementById('tkc-filiale');
+  if(sel && sel.querySelector('option[value="'+marktNr+'"]')){ sel.value=marktNr; tkcSelectFiliale(); }
+  else { tkcActiveMarktNr=marktNr; var now=new Date(); tkcMonthY=now.getFullYear(); tkcMonthM=now.getMonth(); tkcLoadFiliale(); }
+  var today=tkcDateStr(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
+  setTimeout(function(){ tkcSelectDay(today); }, 400);
+}
+// Zentraler Einstieg für den Klick auf eine Theke-Push-Benachrichtigung,
+// gleiches Muster wie ixHandleThekeNotifyClick() in index.html.
+function maHandleThekeNotifyClick(data){
+  if(!data) return;
+  var sess=maSession(); if(!sess || !sess.vize) return;
+  maNav('tkc');
+  if(data.view==='theke-missing'){
+    var list=[]; try{ list=JSON.parse(data.missing||'[]'); }catch(e){}
+    tkcShowMissingBanner(list);
+  } else if(data.view==='theke-check' && data.filiale){
+    var m=(''+data.filiale).match(/^(\d{6}):/);
+    if(m) tkcMissingBannerClick(m[1]); // selektiert + springt zu heute, ohne Banner-Abhängigkeit
+  }
+}
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.addEventListener('message', function(event){
+    if(event.data && event.data.type==='theke-notify-click') maHandleThekeNotifyClick(event.data.data);
+  });
+}
+function maApplyPendingThekeNotify(){
+  var m=(location.hash||'').match(/theke_notify=([^&]+)/);
+  if(!m) return;
+  history.replaceState(null,'',location.pathname+location.search);
+  try{ maHandleThekeNotifyClick(JSON.parse(decodeURIComponent(m[1]))); }catch(e){ console.warn('theke_notify hash', e); }
+}
+
 /* Wochengitter rendern */
 // Vertragsstunden/Woche je Mitarbeiter (emp_welo.sollStd, vom täglichen
 // Welo-Abgleich befuellt - siehe automation/src/sync-welo-personal.js) -
@@ -3035,6 +3098,7 @@ de:{_name:'Deutsch',
   tk_sample_label:'📷 Beispielfoto',tk_sample_warn:'Nur Theke-Fotos - keine anderen Fotos senden',tk_sample_hint:'Gerade fotografieren, die ganze Theke zeigen, gut beleuchtet.',
  tk_lbl_open:'Schichtbeginn',tk_lbl_close:'Schichtende',tk_shoot:'Foto aufnehmen',tk_retake:'Neu aufnehmen',tk_send:'Senden',tk_locked:'Gesendet, keine Änderung mehr möglich',tk_offline_wait:'Kein Netz – wird automatisch gesendet, sobald wieder Empfang da ist.',tk_fail:'Fehler: ',
  nav_tkc:'Theke-Kalender',tkc_title:'📅 Theke-Kalender (alle Filialen)',tkc_info:'Überblick über die Theke-Check-Fotos aller Filialen deiner Region – nur zur Ansicht, wie bei der Gebietsleitung.',tkc_no_photos_day:'Keine Fotos am {date}.',tkc_missing:'fehlt',tkc_explained:'Erklärt',tkc_load_fail:'⚠️ Daten konnten nicht geladen werden.',
+ tk_missing_banner_title:'🔴 Heute noch kein Theke-Foto',tk_missing_banner_hint:'Bleibt stehen, bis du auf eine Filiale klickst.',tk_missing_banner_dismiss:'✓ Geprüft',
  nav_ug:'Umlagerung',ug_title:'🔄 Umlagerung',
  ug_info:'Hast du Ware informell aus einer anderen Filiale mitgenommen (z.B. weil dort etwas fehlte)? Bitte hier melden, damit nichts vergessen wird — dein Gebietsleiter überträgt es monatlich in die Umlagerungsliste.',
  nav_is:'Inspektion',is_title:'🔍 Inspektion-Fotos',is_info:'Fotos für die nächste Inspektion (Mitti/SafetyCulture) direkt hier hochladen — dein Gebietsleiter trägt sie dann drüben ein. Fotos desselben Tages landen automatisch zusammen.',
@@ -3197,6 +3261,7 @@ vi:{_name:'Tiếng Việt',
   tk_sample_label:'📷 Ảnh mẫu',tk_sample_warn:'Chỉ ảnh Theke - không gửi ảnh khác',tk_sample_hint:'Chụp thẳng, rõ toàn bộ quầy, đủ ánh sáng.',
  tk_lbl_open:'Đầu ca',tk_lbl_close:'Cuối ca',tk_shoot:'Chụp ảnh',tk_retake:'Chụp lại',tk_send:'Gửi',tk_locked:'Đã gửi, không sửa lại được nữa',tk_offline_wait:'Không có mạng – sẽ tự động gửi khi có mạng trở lại.',tk_fail:'Lỗi: ',
  nav_tkc:'Lịch Theke-Check',tkc_title:'📅 Lịch Theke-Check (tất cả các tiệm)',tkc_info:'Xem ảnh Theke-Check của tất cả các tiệm trong khu vực – chỉ xem, giống như bên quản lý.',tkc_no_photos_day:'Không có ảnh nào ngày {date}.',tkc_missing:'chưa có',tkc_explained:'Đã giải thích',tkc_load_fail:'⚠️ Không tải được dữ liệu.',
+ tk_missing_banner_title:'🔴 Hôm nay vẫn chưa có ảnh Theke',tk_missing_banner_hint:'Danh sách này sẽ còn hiển thị đến khi bấm vào từng tiệm.',tk_missing_banner_dismiss:'✓ Đã kiểm tra',
  nav_ug:'Chuyển hàng',ug_title:'🔄 Chuyển hàng giữa tiệm',
  nav_is:'Kiểm tra',is_title:'🔍 Ảnh kiểm tra (Inspektion)',is_info:'Tải ảnh cho đợt kiểm tra (Mitti/SafetyCulture) ngay tại đây - Gebietsleiter sẽ nhập vào bên đó sau. Ảnh chụp cùng ngày sẽ tự gộp vào cùng 1 đợt.',
  is_status_open:'Hôm nay đang mở: đã tải {n} ảnh.',is_status_none:'Hôm nay chưa có đợt kiểm tra nào - ảnh đầu tiên sẽ tự tạo đợt mới.',is_photo_ok:'✓ Đã tải ảnh lên',is_del_confirm:'Bạn có chắc muốn xóa ảnh này?',is_fail:'Lỗi: ',
@@ -3359,6 +3424,7 @@ en:{_name:'English',
   tk_sample_label:'📷 Example photo',tk_sample_warn:'Counter photos only - do not send other photos',tk_sample_hint:'Shoot straight on, show the whole counter, good lighting.',
  tk_lbl_open:'Shift start',tk_lbl_close:'Shift end',tk_shoot:'Take photo',tk_retake:'Retake',tk_send:'Send',tk_locked:'Sent, can no longer be changed',tk_offline_wait:'No connection – will send automatically once back online.',tk_fail:'Error: ',
  nav_tkc:'Counter calendar',tkc_title:'📅 Counter check calendar (all stores)',tkc_info:'Overview of the counter-check photos for every store in your region – view only, same as the area manager sees.',tkc_no_photos_day:'No photos on {date}.',tkc_missing:'missing',tkc_explained:'Explained',tkc_load_fail:'⚠️ Could not load data.',
+ tk_missing_banner_title:'🔴 No counter photo yet today',tk_missing_banner_hint:'Stays here until you click into each store.',tk_missing_banner_dismiss:'✓ Checked',
  nav_ug:'Stock Transfer',ug_title:'🔄 Stock Transfer',
  nav_is:'Inspection',is_title:'🔍 Inspection photos',is_info:'Upload photos for the next inspection (Mitti/SafetyCulture) right here — your area manager enters them over there afterwards. Photos from the same day are grouped together automatically.',
  is_status_open:'Open today: {n} photo(s) uploaded.',is_status_none:'No inspection started today yet — the first photo starts one automatically.',is_photo_ok:'✓ Photo uploaded',is_del_confirm:'Really delete this photo?',is_fail:'Error: ',
@@ -3521,6 +3587,7 @@ th:{_name:'ไทย',
   tk_sample_label:'📷 ภาพตัวอย่าง',tk_sample_warn:'เฉพาะภาพเคาน์เตอร์เท่านั้น - ห้ามส่งภาพอื่น',tk_sample_hint:'ถ่ายตรง ให้เห็นเคาน์เตอร์ทั้งหมด แสงเพียงพอ',
  tk_lbl_open:'เริ่มกะ',tk_lbl_close:'จบกะ',tk_shoot:'ถ่ายรูป',tk_retake:'ถ่ายใหม่',tk_send:'ส่ง',tk_locked:'ส่งแล้ว แก้ไขไม่ได้อีก',tk_offline_wait:'ไม่มีสัญญาณ – จะส่งอัตโนมัติเมื่อมีสัญญาณอีกครั้ง',tk_fail:'ข้อผิดพลาด: ',
  nav_tkc:'ปฏิทินเคาน์เตอร์',tkc_title:'📅 ปฏิทินเช็คเคาน์เตอร์ (ทุกสาขา)',tkc_info:'ภาพรวมรูปเช็คเคาน์เตอร์ของทุกสาขาในเขตของคุณ – ดูอย่างเดียว เหมือนฝั่งผู้จัดการเขต',tkc_no_photos_day:'ไม่มีรูปในวันที่ {date}',tkc_missing:'ยังไม่มี',tkc_explained:'ชี้แจงแล้ว',tkc_load_fail:'⚠️ โหลดข้อมูลไม่สำเร็จ',
+ tk_missing_banner_title:'🔴 วันนี้ยังไม่มีรูปเคาน์เตอร์',tk_missing_banner_hint:'จะค้างอยู่จนกว่าจะกดดูแต่ละสาขา',tk_missing_banner_dismiss:'✓ ตรวจแล้ว',
  nav_ug:'โอนย้ายสินค้า',ug_title:'🔄 โอนย้ายสินค้าระหว่างสาขา',
  nav_is:'ตรวจสอบ',is_title:'🔍 รูปถ่ายตรวจสอบ',is_info:'อัปโหลดรูปถ่ายสำหรับการตรวจสอบครั้งถัดไป (Mitti/SafetyCulture) ได้ที่นี่เลย - Gebietsleiter จะนำไปกรอกในระบบนั้นภายหลัง รูปที่ถ่ายวันเดียวกันจะถูกรวมเข้าด้วยกันอัตโนมัติ',
  is_status_open:'วันนี้เปิดอยู่: อัปโหลดแล้ว {n} รูป',is_status_none:'วันนี้ยังไม่มีการตรวจสอบ - รูปแรกจะเริ่มสร้างรอบใหม่ให้อัตโนมัติ',is_photo_ok:'✓ อัปโหลดรูปแล้ว',is_del_confirm:'ต้องการลบรูปนี้จริงหรือไม่?',is_fail:'ข้อผิดพลาด: ',
@@ -3683,6 +3750,7 @@ zh:{_name:'中文',
   tk_sample_label:'📷 示例照片',tk_sample_warn:'只发柜台照片 - 请勿发送其他照片',tk_sample_hint:'正面拍摄,显示整个柜台,光线充足。',
  tk_lbl_open:'上班时',tk_lbl_close:'下班时',tk_shoot:'拍照',tk_retake:'重拍',tk_send:'发送',tk_locked:'已发送,无法再更改',tk_offline_wait:'无网络 – 恢复网络后会自动发送。',tk_fail:'错误:',
  nav_tkc:'柜台日历',tkc_title:'📅 柜台检查日历（所有门店）',tkc_info:'查看你所在区域所有门店的柜台检查照片——仅供查看，和区域经理看到的一样。',tkc_no_photos_day:'{date} 当天没有照片。',tkc_missing:'缺失',tkc_explained:'已说明',tkc_load_fail:'⚠️ 数据加载失败。',
+ tk_missing_banner_title:'🔴 今天还没有柜台照片',tk_missing_banner_hint:'会一直保留,直到你逐个点开每家门店。',tk_missing_banner_dismiss:'✓ 已查看',
  nav_ug:'调货',ug_title:'🔄 门店间调货',
  nav_is:'检查',is_title:'🔍 检查照片',is_info:'在这里直接上传下次检查（Mitti/SafetyCulture）用的照片 - 区域经理之后会录入到那边系统。同一天拍的照片会自动归为一组。',
  is_status_open:'今天进行中：已上传 {n} 张照片。',is_status_none:'今天还没有检查记录 - 第一张照片会自动开始一个新的记录。',is_photo_ok:'✓ 照片已上传',is_del_confirm:'确定要删除这张照片吗？',is_fail:'错误：',
@@ -3954,7 +4022,7 @@ function maInit(){
     return;
   }
   var sess=maSession();
-  if(sess&&(maLoadBundle()||fbEnabled())){maShowApp(sess);}
+  if(sess&&(maLoadBundle()||fbEnabled())){maShowApp(sess); setTimeout(maApplyPendingThekeNotify, 600);}
   else{maShowLogin();}
 }
 function maShowLogin(){
@@ -4033,6 +4101,7 @@ function maDoLogin(){
           }).catch(function(){});
           if(j.isNewPin) toast(t('pin_created'));
           maShowApp(sess);
+          setTimeout(maApplyPendingThekeNotify, 600);
         });
       });
     }).catch(function(e){
