@@ -3938,20 +3938,11 @@ function maInit(){
     var token=decodeURIComponent(m[1]), pid=decodeURIComponent(m[2]);
     history.replaceState(null,'',location.pathname+location.search); // Token nicht in der URL/Verlauf stehen lassen
     fbEnsureApp();
-    // NONE statt der Standard-Persistenz (LOCAL): die "Als Mitarbeiter ansehen"-
-    // Session landet sonst in derselben geteilten Firebase-Auth-Ablage wie ein
-    // echtes Manager-Login desselben Ursprungs (IndexedDB, tab-übergreifend) -
-    // maViewAsClose() meldete sich bisher nie explizit ab, bevor es schließt
-    // oder zurücknavigiert, und falls window.close() nicht klappt (siehe
-    // Kommentar dort, v.a. installierte PWA), landete die echte Manager-
-    // Session in index.html dadurch live mit der Mitarbeiter-Session
-    // überschrieben -> "Kein Datenbank-Zugriff (permission-denied)" beim
-    // Gebietsleiter selbst (live beobachtet 29.12.2026). Mit NONE bleibt diese
-    // Session ausschließlich im Speicher dieses einen Tabs, berührt die
-    // gespeicherte Manager-Session nirgendwo.
-    firebase.auth().setPersistence(firebase.auth.Auth.Persistence.NONE).then(function(){
-      return firebase.auth().signInWithCustomToken(token);
-    }).then(function(){
+    // (Versuch mit setPersistence(NONE) am 29.12.2026 wieder verworfen - kollidierte
+    // mit Firestores eigener IndexedDB-Persistenz und führte sofort zu "Missing or
+    // insufficient permissions" beim Öffnen selbst. Die eigentliche Absicherung ist
+    // das explizite signOut() in maViewAsClose() weiter unten.)
+    firebase.auth().signInWithCustomToken(token).then(function(){
       fbReady=true;
       return fbDb.collection('emps').doc(pid).get();
     }).then(function(doc){
