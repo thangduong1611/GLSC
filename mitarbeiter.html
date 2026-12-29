@@ -2821,8 +2821,18 @@ function maPushRegister(sess, silent){
     // demselben Scope haben sich sonst gegenseitig verdrängt, und Push kam
     // dann irgendwann lautlos nicht mehr an (Auftrag t.duong 29.12.2026).
     var swReady = navigator.serviceWorker.ready;
+    // Einmalige Migration (Auftrag t.duong 29.12.2026) - gleicher Grund wie
+    // in index.html ixPushRegister(): Firebase cacht den Token lokal pro
+    // Scope, unabhängig vom aktuell kontrollierenden Script. deleteToken()
+    // einmalig davor erzwingt eine echte Neu-Anmeldung beim jetzigen sw.js.
+    var migrateKey = 'ma_push_sw_migrated_v1';
+    var migrated = localStorage.getItem(migrateKey)
+      ? Promise.resolve()
+      : maMsg.deleteToken().catch(function(){}).then(function(){ localStorage.setItem(migrateKey,'1'); });
     swReady.then(function(reg){
-      return maMsg.getToken({ vapidKey: window.FB_VAPID_KEY, serviceWorkerRegistration: reg });
+      return migrated.then(function(){
+        return maMsg.getToken({ vapidKey: window.FB_VAPID_KEY, serviceWorkerRegistration: reg });
+      });
     }).then(function(token){
       if(!token) return;
       // Token am Mitarbeiter-Profil speichern (für die Cloud Function)

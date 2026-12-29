@@ -7423,8 +7423,21 @@ function ixPushRegister(silent){
     // demselben Scope haben sich sonst gegenseitig verdrängt, und Push kam
     // dann irgendwann lautlos nicht mehr an (Auftrag t.duong 29.12.2026).
     var swReady = navigator.serviceWorker.ready;
+    // Einmalige Migration (Auftrag t.duong 29.12.2026): Firebase cacht den
+    // Token lokal pro Scope (IndexedDB), unabhängig davon welches Script den
+    // Scope gerade kontrolliert - nach dem SW-Umbau oben lieferte getToken()
+    // dadurch weiter den ALTEN, an firebase-messaging-sw.js hängenden Token
+    // zurück, obwohl der längst abgemeldet ist. deleteToken() einmalig davor
+    // erzwingt eine echte Neu-Anmeldung beim jetzigen sw.js. Nur einmal pro
+    // Gerät (sonst unnötige Token-Wechsel bei jedem Login).
+    var migrateKey = 'sc_push_sw_migrated_v1';
+    var migrated = localStorage.getItem(migrateKey)
+      ? Promise.resolve()
+      : ixMsg.deleteToken().catch(function(){}).then(function(){ localStorage.setItem(migrateKey,'1'); });
     swReady.then(function(reg){
-      return ixMsg.getToken({ vapidKey: window.FB_VAPID_KEY, serviceWorkerRegistration: reg });
+      return migrated.then(function(){
+        return ixMsg.getToken({ vapidKey: window.FB_VAPID_KEY, serviceWorkerRegistration: reg });
+      });
     }).then(function(token){
       if(!token) return;
       if(fbReady && fbDb){

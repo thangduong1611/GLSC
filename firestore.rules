@@ -74,8 +74,14 @@ service cloud.firestore {
     // sich darüber selbst zusätzliche "regions" zuweisen kann.
     match /managers/{email} {
       allow get: if isAuthed() && request.auth.token.email == email;
+      // 'lang' seit 29.12.2026 mit erlaubt - ixPushRegister() speichert beides
+      // in einem Schreibvorgang (Push-Sprache fürs Backend, siehe notify-i18n.js).
+      // Vorher nur 'fcmTokens' erlaubt -> der ganze Schreibvorgang wurde jedes
+      // Mal abgelehnt, sobald 'lang' mit drin war, auch das eigentliche Token-
+      // Auffrischen blieb dadurch komplett aus (live beobachtet: "token save
+      // FirebaseError: Missing or insufficient permissions").
       allow update: if isAuthed() && request.auth.token.email == email
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fcmTokens']);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fcmTokens', 'lang']);
       allow create, delete: if false;
     }
 
@@ -125,8 +131,11 @@ service cloud.firestore {
       // maPushRegister) — ohne das war dieser Schreibvorgang bisher komplett
       // blockiert und fcmTokens blieb für jeden Mitarbeiter (auch Vize) immer
       // leer, egal ob Notification.permission=='granted' war (siehe notify-vize.js).
+      // 'lang' seit 29.12.2026 mit erlaubt - maPushRegister() speichert beides
+      // in einem Schreibvorgang (Push-Sprache fürs Backend), gleicher Grund
+      // wie beim managers-Block oben.
       allow update: if (isManagerForRegion(docRegion(resource.data)) && isManagerForRegion(request.resource.data.region))
-        || (isOwnEmp(pid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fcmTokens']));
+        || (isOwnEmp(pid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fcmTokens', 'lang']));
       allow delete: if isManagerForRegion(docRegion(resource.data));
     }
 
