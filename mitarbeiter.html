@@ -2815,9 +2815,12 @@ function maPushRegister(sess, silent){
   try{
     if(!firebase.apps.length && fbEnabled()) firebase.initializeApp(FB_CONFIG);
     if(!maMsg) maMsg=firebase.messaging();
-    var swReady = maPushReg
-      ? Promise.resolve(maPushReg)
-      : navigator.serviceWorker.register('firebase-messaging-sw.js').then(function(reg){ maPushReg=reg; return reg; });
+    // Bewusst KEINE eigene firebase-messaging-sw.js mehr registrieren -
+    // sw.js (von Haus aus auf jeder Seite registriert) übernimmt das Firebase-
+    // Messaging jetzt selbst (siehe Kommentar dort). Zwei Service Worker auf
+    // demselben Scope haben sich sonst gegenseitig verdrängt, und Push kam
+    // dann irgendwann lautlos nicht mehr an (Auftrag t.duong 29.12.2026).
+    var swReady = navigator.serviceWorker.ready;
     swReady.then(function(reg){
       return maMsg.getToken({ vapidKey: window.FB_VAPID_KEY, serviceWorkerRegistration: reg });
     }).then(function(token){
@@ -6557,6 +6560,14 @@ function instInit(){
   }
 }
 if('serviceWorker' in navigator){
+  // Einmaliges Aufräumen alter firebase-messaging-sw.js-Registrierungen von
+  // vor dem 29.12.2026 - die haben mit sw.js um denselben Scope konkurriert,
+  // siehe Kommentar in sw.js. Push-Firebase läuft jetzt in sw.js selbst mit.
+  navigator.serviceWorker.getRegistrations().then(function(regs){
+    regs.forEach(function(r){
+      if(r.active && /firebase-messaging-sw\.js$/.test(r.active.scriptURL)) r.unregister().catch(function(){});
+    });
+  }).catch(function(){});
   window.addEventListener('load', function(){
     // updateViaCache:'none' verhindert, dass der Browser sw.js selbst aus dem
     // HTTP-Cache liefert, wenn wir unten aktiv nach einer neuen Version fragen.

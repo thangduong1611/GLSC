@@ -1,4 +1,38 @@
-const CACHE = 'hr-sushi-v7';
+// Firebase Messaging (Push-Benachrichtigungen) bewusst HIER direkt mit rein,
+// nicht als eigene firebase-messaging-sw.js mit eigener Registrierung
+// (Auftrag t.duong 29.12.2026, Fehlersuche "Push kam gestern an, heute
+// nicht mehr"): ein Scope ('/') kann nur EINEN aktiven Service Worker haben.
+// ixPushRegister()/maPushRegister() registrierten bisher zusätzlich
+// firebase-messaging-sw.js auf demselben Scope wie dieser hier - jedes Mal,
+// wenn sich DIESER Service Worker danach selbst aktualisiert (automatischer
+// 5-Minuten-Check unten im Hauptskript, self.skipWaiting()+clients.claim()
+// bei jeder neuen Version), übernahm er den Scope zurück und verdrängte
+// firebase-messaging-sw.js wieder - Push-Events landeten dann hier, wo es
+// bis jetzt keinen 'push'-Handler gab, und verschwanden spurlos. FCM meldet
+// in diesem Fall trotzdem "erfolgreich zugestellt", weil aus Sicht von
+// Firebase die Zustellung an den Browser geklappt hat - nur die Anzeige im
+// Browser blieb aus. Fix: EIN Service Worker für beides, siehe
+// onBackgroundMessage unten.
+importScripts('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js');
+importScripts('https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js');
+firebase.initializeApp({
+  apiKey: "AIzaSyBzuk8yEBbBf6Thp0Lu76pXarw2IkHJXNw",
+  authDomain: "glsc-eabb6.firebaseapp.com",
+  projectId: "glsc-eabb6",
+  storageBucket: "glsc-eabb6.firebasestorage.app",
+  messagingSenderId: "565990660261",
+  appId: "1:565990660261:web:5607161b999f1c88a9954c",
+});
+firebase.messaging().onBackgroundMessage(function(payload) {
+  const title = (payload.notification && payload.notification.title) || 'GLSC';
+  const options = {
+    body: (payload.notification && payload.notification.body) || '',
+    icon: 'icons/icon-192.png',
+  };
+  self.registration.showNotification(title, options);
+});
+
+const CACHE = 'hr-sushi-v8';
 const PRECACHE = ['icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {
