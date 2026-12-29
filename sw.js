@@ -24,11 +24,16 @@ firebase.initializeApp({
   appId: "1:565990660261:web:5607161b999f1c88a9954c",
 });
 firebase.messaging().onBackgroundMessage(function(payload) {
-  const title = (payload.notification && payload.notification.title) || 'GLSC';
+  var d = payload.data || {};
+  // Theke-Benachrichtigungen kommen bewusst als reine Data-Message (kein
+  // "notification"-Feld, siehe theke-notify-targets.js) - title/body dann
+  // aus data.title/data.body statt payload.notification (das es für diese
+  // Nachrichten gar nicht gibt).
+  const title = (payload.notification && payload.notification.title) || d.title || 'GLSC';
   const options = {
-    body: (payload.notification && payload.notification.body) || '',
+    body: (payload.notification && payload.notification.body) || d.body || '',
     icon: 'icons/icon-192.png',
-    data: payload.data || {},
+    data: d,
   };
   self.registration.showNotification(title, options);
 });

@@ -7468,8 +7468,9 @@ function ixPushRegister(silent){
       // bei geöffnetem Tab also lautlos an, ohne dass irgendwas zu sehen ist.
       // Gleiches Muster wie maMsg.onMessage in mitarbeiter.html.
       ixMsg.onMessage(function(payload){
-        var title=(payload && payload.notification && payload.notification.title) || 'GLSC';
-        var body=(payload && payload.notification && payload.notification.body) || '';
+        var d=(payload && payload.data) || {};
+        var title=(payload && payload.notification && payload.notification.title) || d.title || 'GLSC';
+        var body=(payload && payload.notification && payload.notification.body) || d.body || '';
         toast('🔔 '+title+(body?' — '+body:''));
       });
       ixPushUiRefresh();

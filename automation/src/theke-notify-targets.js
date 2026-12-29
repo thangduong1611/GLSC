@@ -50,8 +50,18 @@ async function sendGroupedByLang(db, owners, buildMsg) {
     const tokens = [...new Set(group.flatMap((o) => o.tokens))];
     if (!tokens.length) continue;
     const { title, body, data } = buildMsg(lang, role);
-    const msg = { tokens, notification: { title, body } };
-    if (data) msg.data = data;
+    // Bewusst eine REINE Data-Message (kein "notification"-Feld), wenn data
+    // vorhanden ist: war beide Felder gesetzt, zeigte der Browser die
+    // Benachrichtigung teils schon selbst anhand von "notification" an,
+    // BEVOR onBackgroundMessage() in sw.js überhaupt lief - dadurch ging
+    // data (und damit event.notification.data beim Klick) verloren. Live
+    // beobachtet 29.12.2026 (t.duong): Tab wechselte beim Klick korrekt,
+    // die rote Fehlliste blieb aber leer, weil data.view fehlte. Mit einer
+    // reinen Data-Message läuft onBackgroundMessage() garantiert, und title/
+    // body kommen von dort selbst aus data.title/data.body (siehe sw.js).
+    const msg = data
+      ? { tokens, data: Object.assign({}, data, { title, body }) }
+      : { tokens, notification: { title, body } };
     const resp = await admin.messaging().sendEachForMulticast(msg);
     sent += resp.successCount;
     failed += resp.failureCount;

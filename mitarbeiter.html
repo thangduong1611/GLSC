@@ -2910,7 +2910,8 @@ function maPushRegister(sess, silent){
       }
       // Vordergrund-Nachrichten (App offen): Toast + Glocke aktualisieren
       maMsg.onMessage(function(payload){
-        var body=(payload && payload.notification && payload.notification.body) || t('push_newinfo');
+        var d=(payload && payload.data) || {};
+        var body=(payload && payload.notification && payload.notification.body) || d.body || t('push_newinfo');
         toast('📢 '+body);
         if(typeof maNewsDot==='function') maNewsDot();
       });
