@@ -7425,8 +7425,11 @@ function ixPushRegister(silent){
     }).then(function(token){
       if(!token) return;
       if(fbReady && fbDb){
+        // lang mitspeichern, damit der Server (notify-vize.js/check-missing-
+        // theke.js) Push-Texte in der richtigen Sprache verschicken kann -
+        // wird bei jedem (auch stillen) Registrieren aufgefrischt.
         fbDb.collection('managers').doc(email).set({
-          fcmTokens: firebase.firestore.FieldValue.arrayUnion(token)
+          fcmTokens: firebase.firestore.FieldValue.arrayUnion(token), lang: IX_LANG
         }, { merge:true }).catch(function(e){ console.warn('token save', e); });
       }
       // Vordergrund-Nachrichten (Tab/Fenster gerade aktiv): FCM zeigt dafür

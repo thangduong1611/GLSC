@@ -20,8 +20,10 @@
 // gegen den Dienstplan, wer heute überhaupt arbeiten sollte (gleiche
 // Vereinfachung, gleicher Grund).
 require('dotenv').config();
-const { getDb, admin } = require('./firestore-client');
+const { getDb } = require('./firestore-client');
 const { writeSyncStatus } = require('./sync-status');
+const { collectTokenOwnersForRegion, sendGroupedByLang } = require('./theke-notify-targets');
+const { tr } = require('./notify-i18n');
 
 function todayStr() {
   const d = new Date();
@@ -60,38 +62,6 @@ async function findMissingByRegion(db) {
   return { today, missingByRegion };
 }
 
-async function collectTokensForRegion(db, region) {
-  const tokenOwners = []; // {kind:'emp'|'manager', ref, tokens:[...]}
-
-  const vizeSnap = await db.collection('emps').where('region', '==', region).where('vize', '==', true).get();
-  vizeSnap.forEach((doc) => {
-    const d = doc.data() || {};
-    if (d.active === false) return;
-    if ((d.fcmTokens || []).length) tokenOwners.push({ kind: 'emp', ref: doc.ref, tokens: d.fcmTokens });
-  });
-
-  const mgrSnap = await db.collection('managers').where('regions', 'array-contains', region).get();
-  mgrSnap.forEach((doc) => {
-    const d = doc.data() || {};
-    if ((d.fcmTokens || []).length) tokenOwners.push({ kind: 'manager', ref: doc.ref, tokens: d.fcmTokens });
-  });
-
-  return tokenOwners;
-}
-
-// Entfernt Tokens, die der Browser/das Gerät gelöscht hat, wieder aus den
-// jeweiligen Profilen — gleiches Muster wie notify-vize.js, nur über beide
-// Besitzer-Arten (emps + managers) hinweg.
-async function pruneInvalidTokens(db, tokenOwners, invalidTokens) {
-  if (!invalidTokens.size) return;
-  const batch = db.batch();
-  tokenOwners.forEach(({ ref, tokens }) => {
-    const own = tokens.filter((t) => invalidTokens.has(t));
-    if (own.length) batch.update(ref, { fcmTokens: admin.firestore.FieldValue.arrayRemove(...own) });
-  });
-  await batch.commit().catch(() => {});
-}
-
 async function checkMissingTheke() {
   const db = getDb();
   const { today, missingByRegion } = await findMissingByRegion(db);
@@ -103,30 +73,25 @@ async function checkMissingTheke() {
     const missing = missingByRegion[region];
     if (!missing.length) continue;
 
-    const tokenOwners = await collectTokensForRegion(db, region);
-    const tokens = [...new Set(tokenOwners.flatMap((o) => o.tokens))];
-    if (!tokens.length) {
+    const owners = await collectTokenOwnersForRegion(db, region);
+    const totalTokens = new Set(owners.flatMap((o) => o.tokens)).size;
+    if (!totalTokens) {
       details.push(`${region}: ${missing.length} Filiale(n) ohne Foto, aber niemand mit registriertem Push-Token in dieser Region`);
       continue;
     }
 
     const names = missing.map((m) => m.filiale.replace(/^\d{6}:\s*/, ''));
-    const title = `⚠️ Thiếu ảnh Theke (${missing.length} tiệm)`;
-    const body = names.length > 4
-      ? `${names.slice(0, 4).join(', ')} +${names.length - 4} nữa`
-      : names.join(', ');
+    const list = names.length > 4 ? `${names.slice(0, 4).join(', ')} +${names.length - 4}` : names.join(', ');
+    // Jede Sprachgruppe bekommt ihre eigene Übersetzung (notify-i18n.js) -
+    // Vize kann jede der 5 App-Sprachen haben, Gebietsleiter de/vi.
+    const { sent: s, failed: f } = await sendGroupedByLang(db, owners, (lang) => ({
+      title: tr(lang, 'theke_missing_title'),
+      body: tr(lang, 'theke_missing_body', { list }),
+    }));
+    sent += s;
+    failed += f;
 
-    const resp = await admin.messaging().sendEachForMulticast({ tokens, notification: { title, body } });
-    sent += resp.successCount;
-    failed += resp.failureCount;
-
-    const invalid = new Set();
-    resp.responses.forEach((r, i) => {
-      if (!r.success && r.error && r.error.code === 'messaging/registration-token-not-registered') invalid.add(tokens[i]);
-    });
-    await pruneInvalidTokens(db, tokenOwners, invalid);
-
-    details.push(`${region}: ${missing.length} Filiale(n) (${names.join(', ')}) — an ${tokens.length} Gerät(e) gesendet`);
+    details.push(`${region}: ${missing.length} Filiale(n) (${names.join(', ')}) — an ${totalTokens} Gerät(e) gesendet`);
   }
 
   const message = details.length ? details.join(' | ') : `Alle bekannten Filialen haben für ${today} einen Theke-Check-Eintrag.`;

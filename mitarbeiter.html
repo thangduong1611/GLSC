@@ -2824,8 +2824,12 @@ function maPushRegister(sess, silent){
       if(!token) return;
       // Token am Mitarbeiter-Profil speichern (für die Cloud Function)
       if(fbReady && fbDb){
+        // lang mitspeichern, damit der Server (notify-vize.js/check-missing-
+        // theke.js) Push-Texte in der richtigen Sprache verschicken kann -
+        // wird bei jedem (auch stillen) Registrieren aufgefrischt, holt also
+        // einen späteren Sprachwechsel beim nächsten Login automatisch nach.
         fbDb.collection('emps').doc(''+sess.id).set({
-          fcmTokens: firebase.firestore.FieldValue.arrayUnion(token)
+          fcmTokens: firebase.firestore.FieldValue.arrayUnion(token), lang: MA_LANG
         }, { merge:true }).catch(function(e){ console.warn('token save', e); });
       }
       // Vordergrund-Nachrichten (App offen): Toast + Glocke aktualisieren
@@ -3707,6 +3711,13 @@ function applyLang(){
     if(typeof maRenderNews==='function') maRenderNews();
     if(typeof maRenderUlRulesBox==='function') maRenderUlRulesBox();
     if(typeof ivRender==='function' && document.getElementById('p-iv') && document.getElementById('p-iv').classList.contains('active')) ivRender();
+    // Bug-Fix t.duong 29.12.2026: tkRenderSlot() baut die Buttons ("Chụp ảnh"
+    // usw.) per innerHTML aus t(), aber ohne diesen Aufruf hier blieb der Text
+    // beim Sprachwechsel auf der Sprache stehen, die beim letzten Rendern
+    // aktiv war (meist Vietnamesisch, weil das der App-Standard ist) — die
+    // anderen Panels oben werden bei jedem Sprachwechsel neu gezeichnet,
+    // Theke-Check bisher nicht.
+    if(typeof tkRender==='function') tkRender();
   }
 }
 // Holt das eigene Profil (Filiale/Zweitfilialen) frisch aus der Cloud und aktualisiert Session + Anzeige
@@ -4922,6 +4933,12 @@ function tkSend(slot, silent){
     delete tkPending[slot];
     tkIdbDelete(tkDocId+'_'+slot);
     tkOnShow();
+    // Sofort-Meldung an Vize + Gebietsleiter, "Foto ist da" - server-seitig
+    // (notify-vize.js) nur vor 8 Uhr tatsächlich verschickt, daher hier kein
+    // Zeit-Check nötig (Auftrag t.duong 29.12.2026). Fire-and-forget wie bei
+    // maNotifyVize('krank',...) - ein Fehler hier darf das schon erfolgreich
+    // gespeicherte Foto nicht als fehlgeschlagen erscheinen lassen.
+    maNotifyVize('theke_ok', sess);
   }).catch(function(e){
     tkBusy[slot]=false; tkRenderSlot(slot);
     if(!silent) toast(t('tk_fail')+e.message, true);
