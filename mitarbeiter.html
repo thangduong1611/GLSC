@@ -4812,7 +4812,22 @@ function cygResetForm(){
    ersetzt die bisherigen WhatsApp-Fotos)
    ════════════════════════════════════════════════ */
 var tkMarktNr=null, tkDocId=null, tkDoc=null;
-var tkPending={}, tkBusy={};
+var tkPending={}, tkBusy={}, tkAutoSendTimer={};
+// 5 Min. nach Aufnahme automatisch "Senden", falls der Mitarbeiter das Foto
+// aufgenommen, aber nicht selbst abgeschickt hat (vergessen/abgelenkt) -
+// Auftrag t.duong 30.12.2026. tkSend() selbst prüft fbReady etc. und bricht
+// still ab, wenn kein Netz da ist (dann greift weiterhin der bestehende
+// online-Listener bzw. der Sendeversuch beim nächsten Öffnen der Seite).
+function tkScheduleAutoSend(slot){
+  tkClearAutoSend(slot);
+  tkAutoSendTimer[slot]=setTimeout(function(){
+    delete tkAutoSendTimer[slot];
+    if(tkPending[slot] && !tkBusy[slot]) tkSend(slot, true);
+  }, 5*60*1000);
+}
+function tkClearAutoSend(slot){
+  if(tkAutoSendTimer[slot]){ clearTimeout(tkAutoSendTimer[slot]); delete tkAutoSendTimer[slot]; }
+}
 var TK_MAX_BYTES=700000;
 
 /* Offline-Warteschlange (wie bei WhatsApp): ein aufgenommenes, noch nicht
@@ -4903,6 +4918,19 @@ function tkRestorePendingFromIdb(){
       }
       tkPending[slot]={blob:rec.blob, previewUrl:URL.createObjectURL(rec.blob), capturedAt:rec.capturedAt, offlineAtCapture:!!rec.offlineAtCapture};
       tkRenderSlot(slot);
+      // Gleich beim Wiederherstellen einen (stillen) Sendeversuch starten -
+      // der window.addEventListener('online',...) unten greift nur, wenn
+      // GENAU diese Seite beim Wiederverbinden noch offen war. In der Praxis
+      // sieht der Mitarbeiter den Offline-Fehler, macht erstmal weiter mit
+      // der Schicht und schließt die Seite/App - dann feuert kein 'online'
+      // mehr in diesem Tab, das Foto würde sonst bis zum manuellen erneuten
+      // "Senden" liegen bleiben (live beobachtet 30.12.2026, 5 von 7 zuvor
+      // gemeldeten Filialen hatten Stunden später immer noch kein Foto).
+      // tkSend() selbst prüft fbReady etc. und bricht ohne Fehlermeldung ab,
+      // wenn immer noch kein Netz da ist - kostet also nichts, wenn es (noch)
+      // nicht klappt.
+      tkSend(slot, true);
+      tkScheduleAutoSend(slot);
     });
   });
 }
@@ -4967,9 +4995,11 @@ function tkSetPending(slot, blob, capturedAt, offlineAtCapture){
   tkPending[slot]={blob:blob, previewUrl:URL.createObjectURL(blob), capturedAt:capturedAt, offlineAtCapture:!!offlineAtCapture};
   tkRenderSlot(slot);
   if(tkDocId) tkIdbSave(tkDocId+'_'+slot, {blob:blob, capturedAt:capturedAt, offlineAtCapture:!!offlineAtCapture});
+  tkScheduleAutoSend(slot);
 }
 function tkRetake(slot){
   if(tkBusy[slot]) return;
+  tkClearAutoSend(slot);
   if(tkPending[slot] && tkPending[slot].previewUrl) URL.revokeObjectURL(tkPending[slot].previewUrl);
   delete tkPending[slot];
   if(tkDocId) tkIdbDelete(tkDocId+'_'+slot);
@@ -5021,6 +5051,7 @@ function tkSend(slot, silent){
     });
   }).then(function(){
     tkBusy[slot]=false;
+    tkClearAutoSend(slot);
     if(tkPending[slot] && tkPending[slot].previewUrl) URL.revokeObjectURL(tkPending[slot].previewUrl);
     delete tkPending[slot];
     tkIdbDelete(tkDocId+'_'+slot);
