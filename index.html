@@ -7746,6 +7746,22 @@ function viewAsEmployee(pid){
   });
 }
 
+// marktNr -> 'ost'|'west', Kopie von automation/src/branches.js (OST_/WEST_
+// KOSTENSTELLEN) — bei neuen/weggefallenen Filialen BEIDE Stellen pflegen.
+// Nur als Fallback für fbPublish() (siehe dort): für neue Mitarbeiter, die
+// noch nicht in Firestore stehen, würde sonst immer die gerade aktive
+// Region-Lasche verwendet, egal welcher Region ihre Filiale tatsächlich
+// angehört - bei einer CSV mit Mitarbeitern aus beiden Gebieten landen neue
+// Mitarbeiter der "falschen" Lasche sonst in der falschen Region (Auftrag
+// t.duong 30.12.2026).
+var MARKTNR_REGION_IX={};
+(function(){
+  var ost=['401125','401888','401891','402146','402150','402155','402207','402240','402254','402257','402286','402297','402501','402502','402144','402418'];
+  var west=['402167','402185','402205','402251','402261','402272','402310','402315','402422','402507','402512','402133','402302','402363','402414','402416','402523','402618'];
+  ost.forEach(function(nr){ MARKTNR_REGION_IX[nr]='ost'; });
+  west.forEach(function(nr){ MARKTNR_REGION_IX[nr]='west'; });
+})();
+
 function fbManagerLogin(){
   if(!fbEnabled()){ alert(t('fb_not_configured')); return; }
   if(!firebase.apps.length) firebase.initializeApp(FB_CONFIG);
@@ -7783,7 +7799,11 @@ async function fbPublish(){
     jobs.push(fbDb.collection('emps').doc(''+e.id).set({
       name:e.name, filiale:e.filiale||'', filialeNr:e.filialeNr||'', eintritt:e.eintritt||'', austritt:e.austritt||'',
       zweit:(e.zweit||[]), active:e.active!==false, shopleiter:!!e.shopleiter, vize:!!e.vize,
-      region:(bestehendeRegion[''+e.id]||activeRegion)
+      // Reihenfolge: 1) bestehende Region in Firestore behalten (siehe Kommentar
+      // oben), 2) für NEUE Mitarbeiter anhand ihrer Filiale (marktNr) automatisch
+      // erkennen (MARKTNR_REGION_IX), 3) erst wenn beides nichts findet (unbekannte/
+      // neue Filiale) auf die gerade aktive Lasche zurückfallen.
+      region:(bestehendeRegion[''+e.id]||MARKTNR_REGION_IX[e.filialeNr]||activeRegion)
     },{merge:true}));
   });
   // Dienstplan wird hier BEWUSST NICHT mehr mitveröffentlicht (Auftrag
