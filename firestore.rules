@@ -515,6 +515,20 @@ service cloud.firestore {
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['openNote','closeNote']));
       allow delete: if isManagerForRegion(docRegion(resource.data));
     }
+    // Private Einsatzplanung EINER Person (aktuell: Vize), die der
+    // Gebietsleiter selbst zusammenstellt und die sonst NIEMAND sieht - auch
+    // kein anderer Mitarbeiter derselben Filiale (Auftrag t.duong
+    // 31.12.2026: "xếp lịch làm riêng cho Vize mà các nhân viên khác không
+    // nhìn thấy được"). Bewusst getrennt von /plan (dort steht die normale
+    // Filial-Schicht, für alle an dieser Filiale sichtbar) - hier geht es um
+    // Tage, an denen die Person GAR NICHT an einer festen Filiale ist
+    // (Umsatz-Unterstützung, Hygiene-Kontrolle/Schulung). Nur der Gebiets-
+    // leiter selbst darf schreiben - die betroffene Person liest nur.
+    match /vize_schedule/{id} {
+      allow get, list: if isOwnEmp(resource.data.empId) || isManagerForRegion(docRegion(resource.data));
+      allow create, update: if isManagerForRegion(docRegion(request.resource.data));
+      allow delete: if isManagerForRegion(docRegion(resource.data));
+    }
     // Login/Logout-Protokoll — Grundlage für den "Nghi ngờ gian lận"-Hinweis
     // in index.html (z.B. neues Gerät kurz nach dem Logout einer Kollegin/
     // eines Kollegen). Login wird serverseitig in employee-auth.js

@@ -1030,6 +1030,31 @@ window.onerror=function(msg,src,line){
     <div id="fv-summary" style="font-size:13px;color:var(--mut)">—</div>
   </div>
   <div class="card card-collapsed">
+    <div class="card-title card-toggle" onclick="cardCollapseToggle(this)"><span class="card-caret">▸</span><span data-i18n="emp_vs_title">📅 Lịch làm riêng (Vize)</span></div>
+    <div class="info" data-i18n="emp_vs_info">Chỉ áp dụng cho nhân viên có quyền Vize. Lịch này do anh tự sắp xếp và chỉ người đó (và anh) nhìn thấy - các nhân viên khác không thấy.</div>
+    <label data-i18n="ix_mitarbeiter">Mitarbeiter</label>
+    <select id="vs-emp" onchange="vsSelectEmp()"><option value="" data-i18n="emp_vs_placeholder">— Chọn Vize —</option></select>
+    <div id="vs-add-wrap" style="display:none;margin-top:10px">
+      <div class="row2">
+        <div><label data-i18n="emp_vs_date">Ngày</label><input type="date" id="vs-date"></div>
+        <div><label data-i18n="emp_vs_type">Loại</label>
+          <select id="vs-type">
+            <option value="umsatz" data-i18n="emp_vs_type_umsatz">📈 Hỗ trợ tăng Umsatz</option>
+            <option value="hygiene" data-i18n="emp_vs_type_hygiene">🧼 Kiểm tra vệ sinh &amp; đào tạo</option>
+          </select>
+        </div>
+      </div>
+      <label data-i18n="emp_vs_note">Ghi chú (tuỳ chọn)</label>
+      <input type="text" id="vs-note" data-i18n-placeholder="emp_vs_note_ph" placeholder="VD: tên filiale, nội dung cụ thể...">
+      <div class="btn-row" style="margin-top:8px">
+        <button class="btn btn-grn" onclick="vsAddEntry()" style="flex:1;justify-content:center" data-i18n="emp_vs_add">+ Thêm vào lịch</button>
+      </div>
+      <div style="font-size:13px;font-weight:700;margin:14px 0 6px;color:var(--mut)" data-i18n="emp_vs_list_title">Các ngày đã xếp</div>
+      <div id="vs-status" style="font-size:13px;color:var(--mut);min-height:18px"></div>
+      <div id="vs-list"></div>
+    </div>
+  </div>
+  <div class="card card-collapsed">
     <div class="card-title card-toggle" onclick="cardCollapseToggle(this)"><span class="card-caret">▸</span><span data-i18n="emp_csv_title">📥 CSV-Import vom Unternehmen</span></div>
     <div class="info" data-i18n="emp_csv_info">Laden Sie die aktuelle Personaldatei (CSV aus dem System) hoch. Bestehende Mitarbeiter werden aktualisiert, neue hinzugefügt. Mitarbeiter die nicht mehr in der Datei sind, werden als inaktiv markiert.</div>
     <div class="drop" id="csv-drop" onclick="document.getElementById('csv-file').click()">
@@ -2334,6 +2359,12 @@ ixAddI18n({
   emp_fv_title:'🏪 Filial-Verteilung', emp_fv_badge:'Haupt + Zweitfilialen',
   emp_fv_info:'Pro Mitarbeiter festlegen, in welchen Filialen er/sie <strong>bei Bedarf</strong> einspringt (Krankheit/Urlaub). Die Stammfiliale kommt aus der CSV. Nach Änderungen „Veröffentlichen" nicht vergessen — Mitarbeiter sehen die Zuteilung im Dienstplan-Tab.',
   emp_fv_save:'💾 Zuteilung speichern', emp_fv_overview:'Übersicht',
+  emp_vs_title:'📅 Private Einsatzplanung (Vize)', emp_vs_placeholder:'— Vize wählen —',
+  emp_vs_info:'Nur für Mitarbeiter mit Vize-Rechten. Dieser Plan wird von Ihnen selbst erstellt und ist nur für diese Person (und Sie) sichtbar - andere Mitarbeiter sehen ihn nicht.',
+  emp_vs_date:'Datum', emp_vs_type:'Art', emp_vs_type_umsatz:'📈 Umsatz-Unterstützung', emp_vs_type_hygiene:'🧼 Hygiene-Kontrolle &amp; Schulung',
+  emp_vs_note:'Notiz (optional)', emp_vs_note_ph:'z.B. Filiale, genauer Inhalt…', emp_vs_add:'+ Zum Plan hinzufügen',
+  emp_vs_list_title:'Geplante Tage', emp_vs_none_yet:'Noch keine Tage geplant.',
+  emp_vs_added_toast:'💾 Hinzugefügt', emp_vs_deleted_toast:'🗑️ Entfernt', emp_vs_delete_confirm:'Diesen Eintrag entfernen?',
   emp_csv_title:'📥 CSV-Import vom Unternehmen',
   emp_csv_info:'Laden Sie die aktuelle Personaldatei (CSV aus dem System) hoch. Bestehende Mitarbeiter werden aktualisiert, neue hinzugefügt. Mitarbeiter die nicht mehr in der Datei sind, werden als inaktiv markiert.',
   emp_csv_drop_text:'Personal_XXXX-XX-XX.csv hier ablegen oder klicken', emp_csv_drop_hint:'Semikolon-getrennte CSV-Datei aus dem Personalsystem',
@@ -2771,6 +2802,12 @@ ixAddI18n({
   emp_fv_title:'🏪 Phân bổ Filiale', emp_fv_badge:'Chính + Phụ',
   emp_fv_info:'Chọn cho mỗi nhân viên những filiale họ có thể <strong>hỗ trợ khi cần</strong> (ốm/nghỉ phép). Filiale chính lấy từ file CSV. Sau khi thay đổi đừng quên bấm "Veröffentlichen" — nhân viên sẽ thấy phân bổ này trong tab Dienstplan.',
   emp_fv_save:'💾 Lưu phân bổ', emp_fv_overview:'Tổng quan',
+  emp_vs_title:'📅 Lịch làm riêng (Vize)', emp_vs_placeholder:'— Chọn Vize —',
+  emp_vs_info:'Chỉ áp dụng cho nhân viên có quyền Vize. Lịch này do anh tự sắp xếp và chỉ người đó (và anh) nhìn thấy - các nhân viên khác không thấy.',
+  emp_vs_date:'Ngày', emp_vs_type:'Loại', emp_vs_type_umsatz:'📈 Hỗ trợ tăng Umsatz', emp_vs_type_hygiene:'🧼 Kiểm tra vệ sinh &amp; đào tạo',
+  emp_vs_note:'Ghi chú (tuỳ chọn)', emp_vs_note_ph:'VD: tên filiale, nội dung cụ thể...', emp_vs_add:'+ Thêm vào lịch',
+  emp_vs_list_title:'Các ngày đã xếp', emp_vs_none_yet:'Chưa xếp ngày nào.',
+  emp_vs_added_toast:'💾 Đã thêm', emp_vs_deleted_toast:'🗑️ Đã xoá', emp_vs_delete_confirm:'Xoá mục này?',
   emp_csv_title:'📥 Nhập CSV từ công ty',
   emp_csv_info:'Tải file nhân sự hiện tại (CSV từ hệ thống) lên. Nhân viên hiện có sẽ được cập nhật, nhân viên mới sẽ được thêm vào. Nhân viên không còn trong file sẽ được đánh dấu không hoạt động.',
   emp_csv_drop_text:'Thả file Personal_XXXX-XX-XX.csv vào đây hoặc bấm chọn', emp_csv_drop_hint:'File CSV phân cách bằng dấu chấm phẩy từ hệ thống nhân sự',
@@ -3131,7 +3168,7 @@ function sw(id, el) {
   el.classList.add('active');
   document.getElementById('panel-'+id).classList.add('active');
   lazyEnsureTab(id);
-  if(id==='emp'){renderEmpTable();fvPopulate();}
+  if(id==='emp'){renderEmpTable();fvPopulate();vsPopulateEmpSelect();}
   if(id==='news') nwRender();
   if(id==='urlaub'){ uManualPopulate(); uLoadResturlaub(); }
 avPopulateDropdown();
@@ -8582,7 +8619,7 @@ function empWeloRefresh(){
       setStat('✓ '+t('emp_welo_updated'),'var(--grn)');
     }).catch(function(e){ setStat('⚠️ '+t('err_prefix')+e.message,'#C0392B'); });
 }
-__IX_PANEL_RERENDER.emp = function(){ renderEmpTable(); pinLocksRender(); fvRenderSummary(); };
+__IX_PANEL_RERENDER.emp = function(){ renderEmpTable(); pinLocksRender(); fvRenderSummary(); vsPopulateEmpSelect(); };
 function uLoadResturlaub(){
   var box=document.getElementById('u-resturlaub-list'); if(!box) return;
   if(typeof fbReady==='undefined'||!fbReady||!fbDb){ box.innerHTML='<div style="font-size:12px;color:var(--mut)">'+t('u_no_cloud_conn')+'</div>'; return; }
@@ -10992,6 +11029,82 @@ function fvRenderSummary(){
   box.innerHTML=withZweit.map(function(e){
     return '<div style="padding:5px 0;border-bottom:1px solid var(--brd)"><strong>'+e.name+'</strong> · '+(e.filiale||'—')+' → '+e.zweit.join(', ')+'</div>';
   }).join('');
+}
+
+// ════════ LỊCH LÀM RIÊNG (Vize) ════════
+// Eigene kleine Collection (vize_schedule), NICHT Teil von /plan - diese Tage
+// gehören zu keiner festen Filiale (Umsatz-Unterstützung/Hygiene-Kontrolle
+// quer durchs Gebiet) und dürfen NUR vom Gebietsleiter selbst gesehen/
+// geschrieben werden, die betroffene Person liest nur ihre eigenen (siehe
+// firestore.rules /vize_schedule) - andere Mitarbeiter sehen diesen Plan nie
+// (Auftrag t.duong 31.12.2026: "xếp lịch làm riêng cho Vize mà các nhân viên
+// khác không nhìn thấy được").
+var vsUnsub=null, vsEntries=[];
+function vsPopulateEmpSelect(){
+  var sel=document.getElementById('vs-emp'); if(!sel) return;
+  var cur=sel.value;
+  var vizes=loadEmps().filter(function(e){return e.active!==false && e.vize;});
+  sel.innerHTML='<option value="">'+t('emp_vs_placeholder')+'</option>';
+  vizes.forEach(function(e){
+    var o=document.createElement('option'); o.value=''+e.id; o.textContent=e.name+'  ['+e.id+']'; sel.appendChild(o);
+  });
+  if(cur && vizes.some(function(e){return ''+e.id===cur;})) sel.value=cur;
+  vsSelectEmp();
+}
+function vsSelectEmp(){
+  var sel=document.getElementById('vs-emp'), wrap=document.getElementById('vs-add-wrap');
+  if(vsUnsub){ try{vsUnsub();}catch(e){} vsUnsub=null; }
+  vsEntries=[];
+  var id=sel?sel.value:'';
+  if(!id){ if(wrap)wrap.style.display='none'; vsRenderList(); return; }
+  if(wrap)wrap.style.display='';
+  if(!fbReady||!fbDb){ vsRenderList(); return; }
+  vsUnsub=fbDb.collection('vize_schedule').where('empId','==',id).onSnapshot(function(snap){
+    var raw=[]; snap.forEach(function(doc){ raw.push({id:doc.id, d:doc.data()||{}}); });
+    vsEntries=raw.sort(function(a,b){ return (a.d.date||'')<(b.d.date||'')?-1:1; });
+    vsRenderList();
+  }, function(e){ console.warn('vize_schedule', e); });
+}
+function vsRenderList(){
+  var box=document.getElementById('vs-list'); if(!box) return;
+  if(!vsEntries.length){ box.innerHTML='<div style="color:var(--mut);font-size:13px">'+t('emp_vs_none_yet')+'</div>'; return; }
+  var typeMeta={umsatz:{ico:'📈',label:t('emp_vs_type_umsatz')},hygiene:{ico:'🧼',label:t('emp_vs_type_hygiene')}};
+  box.innerHTML=vsEntries.map(function(n){
+    var iso=n.d.date||'', dd=iso?iso.split('-').reverse().join('.'):'?';
+    var tm=typeMeta[n.d.type]||{ico:'📅',label:n.d.type||''};
+    var note=(''+(n.d.note||'')).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    return '<div style="display:flex;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--brd)">'
+      +'<strong style="white-space:nowrap">'+dd+'</strong>'
+      +'<span style="white-space:nowrap">'+tm.ico+' '+tm.label+'</span>'
+      +'<span style="flex:1;color:var(--mut)">'+note+'</span>'
+      +'<button class="btn btn-sm" onclick="vsDeleteEntry(\''+n.id+'\')" title="🗑" style="color:#C0392B">🗑</button>'
+      +'</div>';
+  }).join('');
+}
+function vsAddEntry(){
+  if(!fbReady||!fbDb||!fbManager){ alert(t('dp_need_manager_login')); return; }
+  var sel=document.getElementById('vs-emp'); var id=sel?sel.value:'';
+  if(!id){ alert(t('u_need_emp')); return; }
+  var emp=loadEmps().find(function(e){return ''+e.id===id;}); if(!emp) return;
+  var date=document.getElementById('vs-date').value;
+  var type=document.getElementById('vs-type').value;
+  var note=document.getElementById('vs-note').value||'';
+  if(!date){ alert(t('emp_vs_date')); return; }
+  var docId=id+'_'+date;
+  var email=(firebase.auth().currentUser&&firebase.auth().currentUser.email)||'?';
+  fbDb.collection('vize_schedule').doc(docId).set({
+    empId:id, empName:emp.name, region:activeRegion, date:date, type:type, note:note,
+    by:email, at:new Date().toISOString()
+  },{merge:true}).then(function(){
+    toast('💾 '+t('emp_vs_added_toast'));
+    document.getElementById('vs-note').value='';
+  }).catch(function(e){ alert(t('err_prefix')+e.message); });
+}
+function vsDeleteEntry(id){
+  if(!confirm(t('emp_vs_delete_confirm'))) return;
+  fbDb.collection('vize_schedule').doc(id).delete()
+    .then(function(){ toast('🗑️ '+t('emp_vs_deleted_toast')); })
+    .catch(function(e){ alert(t('err_prefix')+e.message); });
 }
 
 // ════════ MITTEILUNGEN (News an alle Mitarbeiter) ════════
