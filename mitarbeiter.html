@@ -749,6 +749,9 @@ window.onerror=function(msg,src,line){
     <div class="card">
       <div class="card-title" data-i18n="vs_title">📅 Private Einsatzplanung</div>
       <p style="font-size:13px;color:var(--mut);margin:0 0 12px;line-height:1.5" data-i18n="vs_info"></p>
+      <div class="btn-row" style="margin-bottom:12px">
+        <button class="btn" onclick="window.open('https://app.eu.safetyculture.com/tasks','_blank')" style="flex:1;justify-content:center" data-i18n="vs_open_mitti">🔗 Mở Mitti</button>
+      </div>
       <div id="vs-list"></div>
     </div>
   </div>
@@ -2398,14 +2401,14 @@ function tkcLoadFiliale(){
 }
 // ── PRIVATE EINSATZPLANUNG (nur sess.vize, nur lesend - siehe
 // firestore.rules /vize_schedule und index.html vsAddEntry()/vsDeleteEntry()) ──
-var vsUnsub=null, vsEntries=[];
+var vsUnsub=null, vsEntries=[], vsOpenId=null, vsDonePhoto=null, vsDoneNoteDraft='';
 function vsOnShow(){
   var sess=maSession(); if(!sess||!sess.vize) return;
   if(vsUnsub){ try{vsUnsub();}catch(e){} vsUnsub=null; }
   if(!fbReady||!fbDb) return;
   vsUnsub=fbDb.collection('vize_schedule').where('empId','==',''+sess.id).onSnapshot(function(snap){
-    var raw=[]; snap.forEach(function(doc){ raw.push(doc.data()||{}); });
-    vsEntries=raw.sort(function(a,b){ return (a.date||'')<(b.date||'')?-1:1; });
+    var raw=[]; snap.forEach(function(doc){ raw.push({id:doc.id, d:doc.data()||{}}); });
+    vsEntries=raw.sort(function(a,b){ return (a.d.date||'')<(b.d.date||'')?-1:1; });
     vsRenderList();
   }, function(e){ console.warn('vize_schedule', e); });
 }
@@ -2414,14 +2417,71 @@ function vsRenderList(){
   if(!vsEntries.length){ box.innerHTML='<div style="color:var(--mut)">'+t('vs_none')+'</div>'; return; }
   var typeMeta={umsatz:t('vs_type_umsatz'), hygiene:t('vs_type_hygiene')};
   box.innerHTML=vsEntries.map(function(n){
-    var iso=n.date||'', dd=iso?iso.split('-').reverse().join('.'):'?';
-    var label=typeMeta[n.type]||(n.type||'');
-    var note=(''+(n.note||'')).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    var d=n.d;
+    var iso=d.date||'', dd=iso?iso.split('-').reverse().join('.'):'?';
+    var label=typeMeta[d.type]||(d.type||'');
+    var note=(''+(d.note||'')).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    var stores=(d.stores||[]).map(function(s){return (''+s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}).join(', ');
+    var statusHtml;
+    if(d.confirmedAt){
+      statusHtml='<div style="margin-top:6px"><span class="badge" style="background:var(--grn-bg);color:var(--grn)">'+t('vs_status_confirmed')+'</span></div>';
+    } else if(d.doneAt){
+      statusHtml='<div style="margin-top:6px"><span class="badge" style="background:var(--org-bg);color:var(--org)">'+t('vs_status_done')+'</span></div>';
+    } else if(vsOpenId===n.id){
+      statusHtml=vsDoneFormHtml(n.id);
+    } else {
+      statusHtml='<div style="margin-top:8px"><button class="btn btn-grn btn-sm" onclick="vsOpenDoneForm(\''+n.id+'\')">'+t('vs_mark_done_btn')+'</button></div>';
+    }
     return '<div style="padding:10px 0;border-bottom:1px solid var(--brd)">'
-      +'<div style="display:flex;gap:8px;align-items:center"><strong>'+dd+'</strong><span>'+label+'</span></div>'
+      +'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><strong>'+dd+'</strong><span>'+label+'</span></div>'
+      +(stores?'<div style="font-size:13px;color:var(--mut);margin-top:3px">🏪 '+stores+'</div>':'')
       +(note?'<div style="font-size:13px;color:var(--mut);margin-top:3px">'+note+'</div>':'')
+      +statusHtml
       +'</div>';
   }).join('');
+}
+function vsDoneFormHtml(id){
+  return '<div style="margin-top:8px;padding:10px;border:1px solid var(--brd);border-radius:var(--rs)">'
+    +(vsDonePhoto
+      ? '<img src="'+vsDonePhoto+'" style="max-width:160px;border-radius:6px;display:block;margin-bottom:8px">'
+      : '<div class="drop" onclick="document.getElementById(\'vs-file\').click()" style="margin-bottom:8px"><div class="drop-icon">📷</div><span>'+t('vs_shoot_optional')+'</span></div>'
+        +'<input type="file" id="vs-file" accept="image/*" capture="environment" style="display:none" onchange="vsPickDonePhoto(event)">')
+    +'<input type="text" id="vs-done-note" oninput="vsDoneNoteDraft=this.value" value="'+(''+vsDoneNoteDraft).replace(/&/g,'&amp;').replace(/"/g,'&quot;')+'" placeholder="'+t('vs_done_note_ph')+'" style="width:100%;margin-bottom:8px">'
+    +'<div class="btn-row">'
+    +'<button class="btn" onclick="vsCancelDoneForm()" style="flex:1;justify-content:center">'+t('vs_cancel')+'</button>'
+    +'<button class="btn btn-grn" onclick="vsSubmitDone(\''+id+'\')" style="flex:1;justify-content:center">'+t('vs_submit_done')+'</button>'
+    +'</div></div>';
+}
+function vsOpenDoneForm(id){ vsOpenId=id; vsDonePhoto=null; vsDoneNoteDraft=''; vsRenderList(); }
+function vsCancelDoneForm(){ vsOpenId=null; vsDonePhoto=null; vsDoneNoteDraft=''; vsRenderList(); }
+function vsPickDonePhoto(ev){
+  var f=ev.target.files[0]; if(!f) return;
+  ev.target.value='';
+  var r=new FileReader();
+  r.onload=function(e){
+    var img=new Image();
+    img.onload=function(){
+      var maxW=1100, sc=Math.min(1, maxW/img.width);
+      var cv=document.createElement('canvas');
+      cv.width=Math.round(img.width*sc); cv.height=Math.round(img.height*sc);
+      cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+      vsDonePhoto=cv.toDataURL('image/jpeg',0.75);
+      if(vsDonePhoto.length>900000) vsDonePhoto=cv.toDataURL('image/jpeg',0.5);
+      vsRenderList();
+    };
+    img.src=e.target.result;
+  };
+  r.readAsDataURL(f);
+}
+function vsSubmitDone(id){
+  var sess=maSession(); if(!sess) return;
+  if(!fbReady||!fbDb){ toast(t('err_prefix')+'offline', true); return; }
+  fbDb.collection('vize_schedule').doc(id).update({
+    doneNote:vsDoneNoteDraft||'', donePhoto:vsDonePhoto||null, doneAt:new Date().toISOString(), doneBy:sess.id
+  }).then(function(){
+    vsOpenId=null; vsDonePhoto=null; vsDoneNoteDraft='';
+    toast('✅ '+t('vs_done_sent_toast'));
+  }).catch(function(e){ toast(t('err_prefix')+e.message, true); });
 }
 function tkcOnShow(){
   var sess=maSession(); if(!sess||!sess.vize) return;
@@ -3139,6 +3199,8 @@ de:{_name:'Deutsch',
  tk_lbl_open:'Schichtbeginn',tk_lbl_close:'Schichtende',tk_shoot:'Foto aufnehmen',tk_retake:'Neu aufnehmen',tk_send:'Senden',tk_locked:'Gesendet, keine Änderung mehr möglich',tk_offline_wait:'Kein Netz – wird automatisch gesendet, sobald wieder Empfang da ist.',tk_fail:'Fehler: ',
  nav_tkc:'Theke-Kalender',tkc_title:'📅 Theke-Kalender (alle Filialen)',tkc_info:'Überblick über die Theke-Check-Fotos aller Filialen deiner Region – nur zur Ansicht, wie bei der Gebietsleitung.',tkc_no_photos_day:'Keine Fotos am {date}.',tkc_missing:'fehlt',tkc_explained:'Erklärt',tkc_load_fail:'⚠️ Daten konnten nicht geladen werden.',
  nav_vs:'Mein Plan',vs_title:'📅 Private Einsatzplanung',vs_info:'Tage, die die Gebietsleitung speziell für dich eingeplant hat (z.B. Umsatz-Unterstützung, Hygiene-Kontrolle) – nur du siehst diesen Plan.',vs_none:'Aktuell keine besonderen Tage eingeplant.',vs_type_umsatz:'📈 Umsatz-Unterstützung',vs_type_hygiene:'🧼 Hygiene-Kontrolle & Schulung',
+ vs_open_mitti:'🔗 Mitti öffnen',vs_mark_done_btn:'✅ Als erledigt melden',vs_shoot_optional:'Foto aufnehmen (optional)',vs_done_note_ph:'Kurze Notiz (optional)…',vs_cancel:'Abbrechen',vs_submit_done:'An Gebietsleitung senden',
+ vs_status_done:'⏳ Gesendet, wartet auf Bestätigung',vs_status_confirmed:'✅ Erledigt',vs_done_sent_toast:'Gesendet',
  tk_missing_banner_title:'🔴 Heute noch kein Theke-Foto',tk_missing_banner_hint:'Bleibt stehen, bis du auf eine Filiale klickst.',tk_missing_banner_dismiss:'✓ Geprüft',
  nav_ug:'Umlagerung',ug_title:'🔄 Umlagerung',
  ug_info:'Hast du Ware informell aus einer anderen Filiale mitgenommen (z.B. weil dort etwas fehlte)? Bitte hier melden, damit nichts vergessen wird — dein Gebietsleiter überträgt es monatlich in die Umlagerungsliste.',
@@ -3303,6 +3365,8 @@ vi:{_name:'Tiếng Việt',
  tk_lbl_open:'Đầu ca',tk_lbl_close:'Cuối ca',tk_shoot:'Chụp ảnh',tk_retake:'Chụp lại',tk_send:'Gửi',tk_locked:'Đã gửi, không sửa lại được nữa',tk_offline_wait:'Không có mạng – sẽ tự động gửi khi có mạng trở lại.',tk_fail:'Lỗi: ',
  nav_tkc:'Lịch Theke-Check',tkc_title:'📅 Lịch Theke-Check (tất cả các tiệm)',tkc_info:'Xem ảnh Theke-Check của tất cả các tiệm trong khu vực – chỉ xem, giống như bên quản lý.',tkc_no_photos_day:'Không có ảnh nào ngày {date}.',tkc_missing:'chưa có',tkc_explained:'Đã giải thích',tkc_load_fail:'⚠️ Không tải được dữ liệu.',
  nav_vs:'Lịch của tôi',vs_title:'📅 Lịch làm riêng',vs_info:'Những ngày quản lý khu vực đã xếp riêng cho bạn (VD: hỗ trợ tăng Umsatz, kiểm tra vệ sinh) - chỉ mình bạn thấy lịch này.',vs_none:'Hiện chưa có ngày nào được xếp riêng.',vs_type_umsatz:'📈 Hỗ trợ tăng Umsatz',vs_type_hygiene:'🧼 Kiểm tra vệ sinh & đào tạo',
+ vs_open_mitti:'🔗 Mở Mitti',vs_mark_done_btn:'✅ Báo đã kiểm tra xong',vs_shoot_optional:'Chụp ảnh (tuỳ chọn)',vs_done_note_ph:'Ghi chú ngắn (tuỳ chọn)...',vs_cancel:'Huỷ',vs_submit_done:'Gửi cho quản lý khu vực',
+ vs_status_done:'⏳ Đã gửi, đang chờ xác nhận',vs_status_confirmed:'✅ Đã hoàn thành',vs_done_sent_toast:'Đã gửi',
  tk_missing_banner_title:'🔴 Hôm nay vẫn chưa có ảnh Theke',tk_missing_banner_hint:'Danh sách này sẽ còn hiển thị đến khi bấm vào từng tiệm.',tk_missing_banner_dismiss:'✓ Đã kiểm tra',
  nav_ug:'Chuyển hàng',ug_title:'🔄 Chuyển hàng giữa tiệm',
  nav_is:'Kiểm tra',is_title:'🔍 Ảnh kiểm tra (Inspektion)',is_info:'Tải ảnh cho đợt kiểm tra (Mitti/SafetyCulture) ngay tại đây - Gebietsleiter sẽ nhập vào bên đó sau. Ảnh chụp cùng ngày sẽ tự gộp vào cùng 1 đợt.',

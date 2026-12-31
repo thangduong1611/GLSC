@@ -526,7 +526,18 @@ service cloud.firestore {
     // leiter selbst darf schreiben - die betroffene Person liest nur.
     match /vize_schedule/{id} {
       allow get, list: if isOwnEmp(resource.data.empId) || isManagerForRegion(docRegion(resource.data));
-      allow create, update: if isManagerForRegion(docRegion(request.resource.data));
+      allow create: if isManagerForRegion(docRegion(request.resource.data));
+      // Zweiter update-Zweig (Auftrag t.duong 31.12.2026): kein API-Zugriff zu
+      // Mitti absehbar, daher meldet die betroffene Person ihre eigene
+      // Erledigung nur über diese Felder (Foto/Notiz/Zeitstempel) - alles
+      // andere (date/type/stores/confirmedAt...) bleibt ihr verschlossen,
+      // und sie darf das genau einmal tun (doneAt muss vorher leer sein).
+      // Die endgültige Bestätigung (confirmedAt) bleibt ausschließlich dem
+      // Gebietsleiter vorbehalten, siehe Pfad oben.
+      allow update: if isManagerForRegion(docRegion(request.resource.data))
+        || (isOwnEmp(resource.data.empId)
+            && resource.data.get('doneAt', null) == null
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['doneNote','donePhoto','doneAt','doneBy']));
       allow delete: if isManagerForRegion(docRegion(resource.data));
     }
     // Login/Logout-Protokoll — Grundlage für den "Nghi ngờ gian lận"-Hinweis

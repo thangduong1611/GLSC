@@ -1044,6 +1044,8 @@ window.onerror=function(msg,src,line){
           </select>
         </div>
       </div>
+      <label data-i18n="emp_vs_stores">Tiệm đến (chọn được nhiều)</label>
+      <div id="vs-stores" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px;margin-bottom:10px"></div>
       <label data-i18n="emp_vs_note">Ghi chú (tuỳ chọn)</label>
       <input type="text" id="vs-note" data-i18n-placeholder="emp_vs_note_ph" placeholder="VD: tên filiale, nội dung cụ thể...">
       <div class="btn-row" style="margin-top:8px">
@@ -2362,9 +2364,12 @@ ixAddI18n({
   emp_vs_title:'📅 Private Einsatzplanung (Vize)', emp_vs_placeholder:'— Vize wählen —',
   emp_vs_info:'Nur für Mitarbeiter mit Vize-Rechten. Dieser Plan wird von Ihnen selbst erstellt und ist nur für diese Person (und Sie) sichtbar - andere Mitarbeiter sehen ihn nicht.',
   emp_vs_date:'Datum', emp_vs_type:'Art', emp_vs_type_umsatz:'📈 Umsatz-Unterstützung', emp_vs_type_hygiene:'🧼 Hygiene-Kontrolle &amp; Schulung',
+  emp_vs_stores:'Filialen (Mehrfachauswahl möglich)', emp_vs_need_store:'Bitte mindestens eine Filiale wählen.',
   emp_vs_note:'Notiz (optional)', emp_vs_note_ph:'z.B. Filiale, genauer Inhalt…', emp_vs_add:'+ Zum Plan hinzufügen',
   emp_vs_list_title:'Geplante Tage', emp_vs_none_yet:'Noch keine Tage geplant.',
   emp_vs_added_toast:'💾 Hinzugefügt', emp_vs_deleted_toast:'🗑️ Entfernt', emp_vs_delete_confirm:'Diesen Eintrag entfernen?',
+  emp_vs_status_pending:'Noch nicht als erledigt gemeldet', emp_vs_status_done_by_vize:'Von Vize als erledigt gemeldet - wartet auf Ihre Bestätigung',
+  emp_vs_status_confirmed:'Bestätigt erledigt', emp_vs_confirm_btn:'Mitti öffnen &amp; als erledigt bestätigen', emp_vs_confirmed_toast:'Bestätigt',
   emp_csv_title:'📥 CSV-Import vom Unternehmen',
   emp_csv_info:'Laden Sie die aktuelle Personaldatei (CSV aus dem System) hoch. Bestehende Mitarbeiter werden aktualisiert, neue hinzugefügt. Mitarbeiter die nicht mehr in der Datei sind, werden als inaktiv markiert.',
   emp_csv_drop_text:'Personal_XXXX-XX-XX.csv hier ablegen oder klicken', emp_csv_drop_hint:'Semikolon-getrennte CSV-Datei aus dem Personalsystem',
@@ -2805,9 +2810,12 @@ ixAddI18n({
   emp_vs_title:'📅 Lịch làm riêng (Vize)', emp_vs_placeholder:'— Chọn Vize —',
   emp_vs_info:'Chỉ áp dụng cho nhân viên có quyền Vize. Lịch này do anh tự sắp xếp và chỉ người đó (và anh) nhìn thấy - các nhân viên khác không thấy.',
   emp_vs_date:'Ngày', emp_vs_type:'Loại', emp_vs_type_umsatz:'📈 Hỗ trợ tăng Umsatz', emp_vs_type_hygiene:'🧼 Kiểm tra vệ sinh &amp; đào tạo',
+  emp_vs_stores:'Tiệm đến (chọn được nhiều)', emp_vs_need_store:'Vui lòng chọn ít nhất 1 tiệm.',
   emp_vs_note:'Ghi chú (tuỳ chọn)', emp_vs_note_ph:'VD: tên filiale, nội dung cụ thể...', emp_vs_add:'+ Thêm vào lịch',
   emp_vs_list_title:'Các ngày đã xếp', emp_vs_none_yet:'Chưa xếp ngày nào.',
   emp_vs_added_toast:'💾 Đã thêm', emp_vs_deleted_toast:'🗑️ Đã xoá', emp_vs_delete_confirm:'Xoá mục này?',
+  emp_vs_status_pending:'Vize chưa báo xong', emp_vs_status_done_by_vize:'Vize đã báo xong - đang chờ anh xác nhận',
+  emp_vs_status_confirmed:'Đã xác nhận xong', emp_vs_confirm_btn:'Mở Mitti &amp; xác nhận xong', emp_vs_confirmed_toast:'Đã xác nhận',
   emp_csv_title:'📥 Nhập CSV từ công ty',
   emp_csv_info:'Tải file nhân sự hiện tại (CSV từ hệ thống) lên. Nhân viên hiện có sẽ được cập nhật, nhân viên mới sẽ được thêm vào. Nhân viên không còn trong file sẽ được đánh dấu không hoạt động.',
   emp_csv_drop_text:'Thả file Personal_XXXX-XX-XX.csv vào đây hoặc bấm chọn', emp_csv_drop_hint:'File CSV phân cách bằng dấu chấm phẩy từ hệ thống nhân sự',
@@ -11058,6 +11066,7 @@ function vsSelectEmp(){
   var id=sel?sel.value:'';
   if(!id){ if(wrap)wrap.style.display='none'; vsRenderList(); return; }
   if(wrap)wrap.style.display='';
+  vsRenderStores();
   if(!fbReady||!fbDb){ vsRenderList(); return; }
   vsUnsub=fbDb.collection('vize_schedule').where('empId','==',id).onSnapshot(function(snap){
     var raw=[]; snap.forEach(function(doc){ raw.push({id:doc.id, d:doc.data()||{}}); });
@@ -11065,19 +11074,52 @@ function vsSelectEmp(){
     vsRenderList();
   }, function(e){ console.warn('vize_schedule', e); });
 }
+function vsRenderStores(){
+  var box=document.getElementById('vs-stores'); if(!box) return;
+  box.innerHTML=fvUniverse().map(function(f){
+    return '<label style="display:flex;align-items:center;gap:8px;font-size:13.5px;text-transform:none;letter-spacing:0;font-weight:500;color:var(--txt);border:1px solid var(--brd);border-radius:6px;padding:8px 10px;margin:0;cursor:pointer">'
+      +'<input type="checkbox" class="vs-store-chk" value="'+f.replace(/"/g,'&quot;')+'" style="width:auto"> '+f+'</label>';
+  }).join('');
+}
+// Mitti = SafetyCulture (umbenannt) - Link zur Aktionen-Übersicht, dort
+// macht Vize die eigentliche Tages-/Monatskontrolle (siehe Chat 31.12.2026:
+// kein API-Zugriff absehbar, daher bewusst manueller Bestätigungs-Klick statt
+// automatischer Fertigmeldung).
+var VS_MITTI_URL='https://app.eu.safetyculture.com/tasks';
 function vsRenderList(){
   var box=document.getElementById('vs-list'); if(!box) return;
   if(!vsEntries.length){ box.innerHTML='<div style="color:var(--mut);font-size:13px">'+t('emp_vs_none_yet')+'</div>'; return; }
   var typeMeta={umsatz:{ico:'📈',label:t('emp_vs_type_umsatz')},hygiene:{ico:'🧼',label:t('emp_vs_type_hygiene')}};
   box.innerHTML=vsEntries.map(function(n){
-    var iso=n.d.date||'', dd=iso?iso.split('-').reverse().join('.'):'?';
-    var tm=typeMeta[n.d.type]||{ico:'📅',label:n.d.type||''};
-    var note=(''+(n.d.note||'')).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-    return '<div style="display:flex;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--brd)">'
+    var d=n.d;
+    var iso=d.date||'', dd=iso?iso.split('-').reverse().join('.'):'?';
+    var tm=typeMeta[d.type]||{ico:'📅',label:d.type||''};
+    var note=(''+(d.note||'')).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    var stores=(d.stores||[]).map(function(s){return (''+s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}).join(', ');
+    var statusHtml;
+    if(d.confirmedAt){
+      statusHtml='<div style="margin-top:6px"><span class="badge badge-grn">✅ '+t('emp_vs_status_confirmed')+'</span></div>';
+    } else if(d.doneAt){
+      var doneNote=(''+(d.doneNote||'')).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+      statusHtml='<div style="margin-top:8px;padding:10px;border:1px solid var(--brd);border-radius:8px">'
+        +'<div style="font-size:12.5px;color:var(--mut);margin-bottom:6px">📩 '+t('emp_vs_status_done_by_vize')+'</div>'
+        +(doneNote?'<div style="font-size:13px;margin-bottom:8px">'+doneNote+'</div>':'')
+        +(d.donePhoto?'<img src="'+d.donePhoto+'" style="max-width:160px;border-radius:6px;display:block;margin-bottom:8px;cursor:zoom-in" onclick="window.open(this.src,\'_blank\')">':'')
+        +'<button class="btn btn-grn btn-sm" onclick="vsConfirmDone(\''+n.id+'\')">✅ '+t('emp_vs_confirm_btn')+'</button>'
+        +'</div>';
+    } else {
+      statusHtml='<div style="margin-top:4px;font-size:12.5px;color:var(--mut)">⏳ '+t('emp_vs_status_pending')+'</div>';
+    }
+    return '<div style="padding:8px 0;border-bottom:1px solid var(--brd)">'
+      +'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">'
       +'<strong style="white-space:nowrap">'+dd+'</strong>'
-      +'<span style="white-space:nowrap">'+tm.ico+' '+tm.label+'</span>'
-      +'<span style="flex:1;color:var(--mut)">'+note+'</span>'
+      +'<span style="white-space:nowrap">'+tm.label+'</span>'
+      +'<span style="flex:1"></span>'
       +'<button class="btn btn-sm" onclick="vsDeleteEntry(\''+n.id+'\')" title="🗑" style="color:#C0392B">🗑</button>'
+      +'</div>'
+      +(stores?'<div style="font-size:13px;color:var(--mut);margin-top:3px">🏪 '+stores+'</div>':'')
+      +(note?'<div style="font-size:13px;color:var(--mut);margin-top:2px">'+note+'</div>':'')
+      +statusHtml
       +'</div>';
   }).join('');
 }
@@ -11088,17 +11130,28 @@ function vsAddEntry(){
   var emp=loadEmps().find(function(e){return ''+e.id===id;}); if(!emp) return;
   var date=document.getElementById('vs-date').value;
   var type=document.getElementById('vs-type').value;
+  var stores=[].slice.call(document.querySelectorAll('.vs-store-chk:checked')).map(function(x){return x.value;});
   var note=document.getElementById('vs-note').value||'';
   if(!date){ alert(t('emp_vs_date')); return; }
+  if(!stores.length){ alert(t('emp_vs_need_store')); return; }
   var docId=id+'_'+date;
   var email=(firebase.auth().currentUser&&firebase.auth().currentUser.email)||'?';
   fbDb.collection('vize_schedule').doc(docId).set({
-    empId:id, empName:emp.name, region:activeRegion, date:date, type:type, note:note,
+    empId:id, empName:emp.name, region:activeRegion, date:date, type:type, stores:stores, note:note,
     by:email, at:new Date().toISOString()
   },{merge:true}).then(function(){
     toast('💾 '+t('emp_vs_added_toast'));
     document.getElementById('vs-note').value='';
+    [].slice.call(document.querySelectorAll('.vs-store-chk:checked')).forEach(function(x){x.checked=false;});
   }).catch(function(e){ alert(t('err_prefix')+e.message); });
+}
+function vsConfirmDone(id){
+  window.open(VS_MITTI_URL, '_blank');
+  var email=(firebase.auth().currentUser&&firebase.auth().currentUser.email)||'?';
+  fbDb.collection('vize_schedule').doc(id).update({
+    confirmedAt:new Date().toISOString(), confirmedBy:email
+  }).then(function(){ toast('✅ '+t('emp_vs_confirmed_toast')); })
+  .catch(function(e){ alert(t('err_prefix')+e.message); });
 }
 function vsDeleteEntry(id){
   if(!confirm(t('emp_vs_delete_confirm'))) return;
