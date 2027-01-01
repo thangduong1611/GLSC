@@ -1959,14 +1959,14 @@ function maCheckBesetzungPreview(){
   if(!sess||!sess.filiale||!from||!to||to<from){ box.innerHTML=''; if(fb) fb.style.display='none'; return; }
   var trimmed=maTrimSonntag(from,to);
   var remaining=maUrlaubRemaining(sess,maEditReq);
-  var v=maValidateUrlaub(trimmed.from,trimmed.to,maFilialeUrlaub(sess.filiale),maTodayISO(),sess.id,maEditReq,maUrlaubRules,remaining);
+  var v=maValidateUrlaub(trimmed.from,trimmed.to,maFilialeUrlaub(sess.filiale),maTodayISO(),sess.id,maEditReq,maUrlaubRules,remaining,cygMarktNrFromFiliale(sess.filiale));
   if(!v.ok){ maReqFeedback(v); box.innerHTML=''; return; }
   if(fb){ fb.style.display='none'; fb.textContent=''; }
   // Live-Anzeige "diese Anfrage: N Tage, danach verbleiben: M" (Auftrag
   // t.duong 31.10.2026) — nur wenn Resturlaub-Daten vorhanden sind.
   var quotaHtml='';
   if(remaining!=null){
-    var span=maUrlaubDaySpan(trimmed.from,trimmed.to);
+    var span=maUrlaubDaySpan(trimmed.from,trimmed.to,cygMarktNrFromFiliale(sess.filiale));
     quotaHtml='<div style="font-size:12.5px;font-weight:600;color:#1E8449;margin-bottom:4px">'+t('ul_quota_live',{n:span,left:remaining-span})+'</div>';
   }
   if(!fbReady||!fbDb){ box.innerHTML=quotaHtml; return; }
@@ -4015,7 +4015,7 @@ function maFilialeUrlaub(filiale){
 // "own" wird gesetzt, wenn die Ueberschneidung der eigene, noch nicht entschiedene Antrag
 // ist — dann bietet die Oberflaeche "aendern" an, statt einen zweiten Antrag zuzulassen.
 // skipDocId = der Antrag, der gerade geaendert wird (darf sich nicht selbst blockieren).
-function maValidateUrlaub(fromStr,toStr,existing,todayStr,selfId,skipDocId,rules,remaining){
+function maValidateUrlaub(fromStr,toStr,existing,todayStr,selfId,skipDocId,rules,remaining,marktNr){
   rules=rules||URLAUB_RULES_DEFAULT;
   if(!fromStr||!toStr)return{ok:false,reason:t('v_pick')};
   var f=maParseDate(fromStr),tt=maParseDate(toStr);
@@ -4023,7 +4023,10 @@ function maValidateUrlaub(fromStr,toStr,existing,todayStr,selfId,skipDocId,rules
   if(tt<f)return{ok:false,reason:t('v_endb4')};
   var ahead=maDaysAhead(fromStr,todayStr);
   if(ahead<rules.minAdvanceDays)return{ok:false,reason:t('v_min10',{n:ahead,min:rules.minAdvanceDays})};
-  var span=Math.round((tt-f)/86400000)+1;
+  // span = echte Urlaubstage (ohne Sonntag und - falls Filiale bekannt - ohne
+  // Feiertag, siehe maUrlaubDaySpan unten) - vorher Kalendertage inklusive,
+  // siehe Bug-Notiz dort.
+  var span=maUrlaubDaySpan(fromStr,toStr,marktNr);
   if(rules.maxDaysPerRequest&&span>rules.maxDaysPerRequest)return{ok:false,reason:t('v_maxdays',{n:rules.maxDaysPerRequest,m:span})};
   // remaining = Resturlaub aus emp_welo.urlaubOffen, siehe maUrlaubRemaining()
   // weiter unten. null = keine Welo-Daten -> keine Sperre (fail open).
@@ -4057,14 +4060,78 @@ function maValidateUrlaub(fromStr,toStr,existing,todayStr,selfId,skipDocId,rules
   }
   return{ok:true};
 }
-// Tage-Spanne wie überall sonst in der App (automation/src/plan-urlaub-
-// ost|west.js nutzt dieselbe Formel): alle Kalendertage inklusive. Ein
-// Sonntag am Rand ist schon vorher via maTrimSonntag entfernt, ein Sonntag
-// MITTEN im Zeitraum zählt hier mit, genau wie bei rules.maxDaysPerRequest.
-function maUrlaubDaySpan(fromStr,toStr){
+// Bundesland je Filiale (marktNr -> 'HE'|'NI'|'TH'|'NW'), für die gesetzlichen
+// Feiertage unten - von Hand aus den echten filialen_meta-Einträgen (ort/plz)
+// klassifiziert, 02.01.2027 (gleicher Auftrag wie der Sonntag-Bug). West +
+// Hoang liegen komplett in Nordrhein-Westfalen, Ost verteilt sich auf Hessen/
+// Niedersachsen/Thüringen - EIN Fall ist dabei nicht aus der PLZ ableitbar
+// (Heilbad Heiligenstadt, PLZ 37308, postalisch zur Leitzone Niedersachsen,
+// politisch aber Thüringen/Eichsfeld) - deshalb bewusst eine namentliche
+// Zuordnung statt PLZ-Präfix-Mathematik. marktNr OHNE Eintrag hier (z.B. neue
+// Filiale) -> kein Bundesland bekannt -> maUrlaubDaySpan lässt Feiertage dann
+// einfach unberücksichtigt (fail open, wie auch sonst in dieser Datei z.B.
+// bei maUrlaubRemaining mit remaining==null).
+var FIL_BUNDESLAND={
+  '401125':'HE','401888':'HE','401891':'HE','402125':'HE','402146':'HE','402150':'HE','402254':'HE',
+  '402144':'NI','402207':'NI','402257':'NI','402286':'NI','402297':'NI','402418':'NI','402501':'NI','402502':'NI',
+  '402155':'TH','402240':'TH',
+  '401872':'NW','402110':'NW','402133':'NW','402167':'NW','402178':'NW','402185':'NW','402204':'NW','402205':'NW',
+  '402212':'NW','402223':'NW','402251':'NW','402260':'NW','402261':'NW','402272':'NW','402283':'NW','402302':'NW',
+  '402305':'NW','402307':'NW','402310':'NW','402315':'NW','402353':'NW','402363':'NW','402407':'NW','402414':'NW',
+  '402416':'NW','402422':'NW','402424':'NW','402433':'NW','402507':'NW','402509':'NW','402511':'NW','402512':'NW',
+  '402523':'NW','402534':'NW'
+};
+// Deutsche Feiertage (Ostern nach Gauß/Meeus) - dieselbe Formel wie
+// dpEaster/dpHolidays in index.html (Dienstplan), hier als eigene Kopie
+// portiert, weil index.html und mitarbeiter.html getrennte Scripts sind und
+// die Bundesland-Auswahl dort manuell pro Browser (localStorage) läuft, hier
+// aber automatisch über FIL_BUNDESLAND - KEIN gemeinsamer Code möglich.
+function maEaster(y){var a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1;return new Date(y,mo-1,da,12,0,0);}
+function maHolidaySet(year,bl){
+  if(!bl)return null;
+  var E=maEaster(year),set={};
+  function add(d){ set[d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')]=true; }
+  function addDays(base,n){ return new Date(base.getFullYear(),base.getMonth(),base.getDate()+n,12); }
+  // Bundesweit
+  add(new Date(year,0,1,12)); add(addDays(E,-2)); add(addDays(E,1)); add(new Date(year,4,1,12));
+  add(addDays(E,39)); add(addDays(E,50)); add(new Date(year,9,3,12)); add(new Date(year,11,25,12)); add(new Date(year,11,26,12));
+  // Laenderspezifisch
+  if(bl==='HE'||bl==='NW')add(addDays(E,60)); // Fronleichnam
+  if(bl==='NI'||bl==='TH')add(new Date(year,9,31,12)); // Reformationstag
+  if(bl==='TH')add(new Date(year,8,20,12)); // Weltkindertag
+  return set;
+}
+// Tage-Spanne = echte Urlaubstage, OHNE Sonntag UND OHNE Feiertag (Sonntag ist
+// nie Arbeitstag, siehe maTrimSonntag oben; Feiertage s. FIL_BUNDESLAND/
+// maHolidaySet oben) - auch wenn sie MITTEN im Zeitraum liegen, nicht nur am
+// Rand. Bug gefunden 02.01.2027 (Mitarbeiter-Beschwerde Hongbiao Li): 14.04.–
+// 30.04.2027 (17 Kalendertage, davon 2 Sonntage mittendrin) zeigte "17 Tage"
+// statt der echten 15 Urlaubstage an UND zog 17 statt 15 vom Resturlaub ab -
+// wodurch ein zweiter, eigentlich gültiger 15-Tage-Antrag (02.–18.09.) am
+// dadurch fälschlich zu niedrigen Reststand scheiterte. Vorher zählte ein
+// Sonntag mittendrin mit (gleiche Formel wie automation/src/plan-urlaub-
+// ost|west.js nutzt - die beiden Skripte wurden hier bewusst NICHT
+// mitgeändert, da sie nur für die einmalige Jahresplanung laufen und nicht
+// Teil dieser Mitarbeiter-Beschwerde sind; bei Bedarf separat prüfen).
+// marktNr optional - ohne sie (oder unbekannte Filiale) werden nur Sonntage
+// ausgeschlossen, keine Feiertage (fail open statt falsch raten).
+function maUrlaubDaySpan(fromStr,toStr,marktNr){
   var f=maParseDate(fromStr),t=maParseDate(toStr);
   if(!f||!t)return 0;
-  return Math.round((t-f)/86400000)+1;
+  var bl=marktNr?FIL_BUNDESLAND[marktNr]:null;
+  var holSets={};
+  var n=0;
+  for(var d=new Date(f);d<=t;d.setDate(d.getDate()+1)){
+    if(d.getDay()===0)continue;
+    if(bl){
+      var y=d.getFullYear();
+      if(!holSets[y])holSets[y]=maHolidaySet(y,bl);
+      var iso=y+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+      if(holSets[y][iso])continue;
+    }
+    n++;
+  }
+  return n;
 }
 // Resturlaub (emp_welo.urlaubOffen) abzüglich der eigenen, noch nicht
 // begonnenen, nicht abgelehnten Anträge — dieselbe Grundidee wie in den
@@ -4084,9 +4151,10 @@ function maUrlaubDaySpan(fromStr,toStr){
 function maUrlaubRemaining(sess,skipDocId){
   if(weloSelfUrlaubOffen==null||!sess)return null;
   var today=maTodayISO();
+  var marktNr=cygMarktNrFromFiliale(sess.filiale);
   var used=maFilialeUrlaub(sess.filiale).filter(function(e){
     return ''+e.id===''+sess.id && e.status!=='rejected' && e.from>today && (!skipDocId||e.docId!==skipDocId);
-  }).reduce(function(sum,e){ return sum+maUrlaubDaySpan(e.from,e.to); },0);
+  }).reduce(function(sum,e){ return sum+maUrlaubDaySpan(e.from,e.to,marktNr); },0);
   return Math.max(0, weloSelfUrlaubOffen-used);
 }
 
@@ -6108,7 +6176,7 @@ function maRequestUrlaub(){
   var zweitPromise=rules.zweitfilialeCountsForConflict ? maReqLoadZweitUrlaub(sess) : Promise.resolve([]);
   zweitPromise.then(function(zweitEntries){
   var existing=maFilialeUrlaub(sess.filiale).concat(zweitEntries);
-  var v=maValidateUrlaub(from,to,existing,maTodayISO(),sess.id,maEditReq,rules,remaining);
+  var v=maValidateUrlaub(from,to,existing,maTodayISO(),sess.id,maEditReq,rules,remaining,cygMarktNrFromFiliale(sess.filiale));
   if(!v.ok){ maReqFeedback(v); return; }
   // Mindestbesetzung nur als HARTE Sperre prüfen, wenn die Region das so will
   // (staffBlockMode==='block') — im Standardfall ('warn') bleibt es bei der
